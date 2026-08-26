@@ -1,0 +1,37 @@
+"use client";
+/* eslint-disable react-hooks/set-state-in-effect -- synchronizing React with the external localStorage channel */
+
+import { useCallback, useEffect, useState } from "react";
+import { GestureDwell } from "./GestureDwell";
+import { GlobeNavigator } from "./experiences/GlobeNavigator";
+import { PhysicsWall } from "./experiences/PhysicsWall";
+import { SlideDeck } from "./experiences/SlideDeck";
+import { CameraBubble } from "./tracking/CameraBubble";
+import { HandTrackingProvider, useHandTracking } from "./tracking/HandTrackingProvider";
+import { DEFAULT_INSTALLATION_STATE, EXPERIENCES, INSTALLATION_STORAGE_KEY, parseInstallationState, type InstallationState } from "@/lib/installation-state";
+
+function PersistentDisplay() {
+  const { hands } = useHandTracking();
+  const [state, setState] = useState<InstallationState>(DEFAULT_INSTALLATION_STATE);
+
+  useEffect(() => {
+    setState(parseInstallationState(localStorage.getItem(INSTALLATION_STORAGE_KEY)));
+    const receive = (event: StorageEvent) => { if (event.key === INSTALLATION_STORAGE_KEY) setState(parseInstallationState(event.newValue)); };
+    window.addEventListener("storage", receive); return () => window.removeEventListener("storage", receive);
+  }, []);
+
+  const reset = useCallback(() => setState((current) => ({ ...current, resetVersion: current.resetVersion + 1 })), []);
+  const active = EXPERIENCES.find((item) => item.id === state.experience) ?? EXPERIENCES[0];
+  return <main className="display-shell">
+    <header className="display-header"><div className="display-brand"><i>H/M</i><div><strong>HANDS IN THE MACHINE</strong><small>PUBLIC INTERACTION STUDY</small></div></div><div className="display-mode"><span>{active.label}</span><i /> LIVE EXPERIENCE</div></header>
+    <div className="experience-stage">
+      {state.experience === "slides" && <SlideDeck hands={hands} resetVersion={state.resetVersion} />}
+      {state.experience === "physics" && <PhysicsWall hands={hands} resetVersion={state.resetVersion} />}
+      {state.experience === "globe" && <GlobeNavigator hands={hands} resetVersion={state.resetVersion} />}
+    </div>
+    <GestureDwell hands={hands} onConfirm={reset} />
+    <CameraBubble />
+  </main>;
+}
+
+export function DisplayApp() { return <HandTrackingProvider><PersistentDisplay /></HandTrackingProvider>; }
