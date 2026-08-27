@@ -28,14 +28,29 @@ not support it.
 
 ## Experiences
 
-- **Threshold Slides** — left/right pinch-and-pull slide navigation with a
-  commit threshold and spring-back cancellation.
+- **Threshold Slides** — an eight-page circular deck with full-height side regions
+  for close-fist-and-pull navigation
+  navigation with a commit threshold and spring-back cancellation.
 - **Magnetic Wall** — six-hand intent gating, independent ownership, shared
   two-hand transform, launch velocity, damping, bounce, cooldown, and dropout
   tolerance.
-- **Orbit Atlas** — a local Three.js globe with one-hand rotation and two-hand
-  zoom/view adjustment.
+- **Gesture Map** — a MapLibre view using OpenStreetMap raster tiles, with
+  one-fist panning and stable two-fist zoom and rotation. It requires network access for
+  map tiles but no API key; a gesture-responsive local preview remains beneath
+  the map while tiles load or if they are unavailable.
 
 An open palm held steadily in the upper-left reset target fills a visible dwell
 bar and resets the current experience. This deliberately requires both posture
 and dwell time to avoid accidental destructive actions.
+
+## Live tracking configuration
+
+Open **Tracking config** in the operator footer to adjust closed-fist
+strictness, separate open/fist stickiness, and Magnetic Wall contact tolerance
+while the display is running. The tracker uses hysteresis: established open
+and fist states each have their own retention tolerance, survive ambiguous
+intermediate frames, and only change
+after a clearly opposing gesture is sustained. The values use the same
+synchronized installation state as experience selection. At the recommended
+zero-pixel Wall tolerance, the tracked hand centre must be inside a card's
+visible rotated and scaled boundary before it can be claimed.

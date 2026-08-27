@@ -1,6 +1,6 @@
 import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
 
-export type HandGesture = "open" | "fist" | "pinch" | "neutral";
+export type HandGesture = "open" | "fist" | "neutral";
 
 export type TrackedHand = {
   id: number;

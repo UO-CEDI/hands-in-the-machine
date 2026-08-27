@@ -3,6 +3,32 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.2.0 — Interaction refinement
+
+Committed: 2026-08-27 12:27:18 NZST
+
+- Reworked **Threshold Slides** into a smooth eight-page circular deck with
+  full-height, wide edge regions, fist-and-pull navigation, one-way commit
+  behavior, continuous first/last wrapping, and bounce-free settling.
+- Replaced Orbit Atlas with **Gesture Map**, a MapLibre experience backed by
+  OpenStreetMap raster tiles, with one-fist panning and stable two-fist
+  midpoint-anchored panning, zoom, and rotation.
+- Improved **Magnetic Wall** targeting with exact visible-card contact bounds,
+  configurable contact tolerance, clearer hover/ownership feedback, and
+  frontmost z-order while a card is held.
+- Standardized participant interactions on explicit open-palm and closed-fist
+  states, with configurable entry strictness and independent gesture
+  hysteresis; removed permissive pinch activation.
+- Improved tracking continuity with frame-wide identity matching, motion
+  prediction, soft handedness matching, stable overlay colors, longer dropout
+  recovery, and brief active-slide dropout tolerance.
+- Made hand-presence indicators available across experiences, strengthened map
+  indicators, removed oversized display copy and top shading, and made the
+  camera bubble preserve the webcam's native aspect ratio.
+- Kept MediaPipe and camera state persistent across operator-driven experience
+  changes and retained support for up to six concurrent hands.
+- Validated the release with ESLint and an optimized Next.js production build.
+
 ## 0.1.0 — Initial prototype
 
 Committed: 2026-08-26 13:13:10 NZST

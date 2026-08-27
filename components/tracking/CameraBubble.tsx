@@ -1,14 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useHandTracking } from "./HandTrackingProvider";
 
 export function CameraBubble() {
   const { videoRef, overlayRef, status, message, hands, start } = useHandTracking();
   const [collapsed, setCollapsed] = useState(false);
+  const [aspectRatio, setAspectRatio] = useState(16 / 9);
+  const syncAspectRatio = useCallback(() => {
+    const video = videoRef.current;
+    if (video?.videoWidth && video.videoHeight) {
+      setAspectRatio(video.videoWidth / video.videoHeight);
+    }
+  }, [videoRef]);
   return (
-    <aside className={`camera-bubble ${collapsed ? "camera-bubble--collapsed" : ""}`}>
-      <video ref={videoRef} muted playsInline />
+    <aside
+      className={`camera-bubble ${collapsed ? "camera-bubble--collapsed" : ""}`}
+      style={{ aspectRatio: collapsed ? 1 : aspectRatio }}
+    >
+      <video ref={videoRef} muted playsInline onLoadedMetadata={syncAspectRatio} onResize={syncAspectRatio} />
       <canvas ref={overlayRef} />
       <div className="camera-bubble__scrim" />
       <div className="camera-bubble__meta">

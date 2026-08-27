@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { GestureDwell } from "./GestureDwell";
-import { GlobeNavigator } from "./experiences/GlobeNavigator";
+import { MapNavigator } from "./experiences/MapNavigator";
 import { PhysicsWall } from "./experiences/PhysicsWall";
 import { SlideDeck } from "./experiences/SlideDeck";
 import { CameraBubble } from "./tracking/CameraBubble";
@@ -25,9 +25,9 @@ function PersistentDisplay() {
   return <main className="display-shell">
     <header className="display-header"><div className="display-brand"><i>H/M</i><div><strong>HANDS IN THE MACHINE</strong><small>PUBLIC INTERACTION STUDY</small></div></div><div className="display-mode"><span>{active.label}</span><i /> LIVE EXPERIENCE</div></header>
     <div className="experience-stage">
-      {state.experience === "slides" && <SlideDeck hands={hands} resetVersion={state.resetVersion} />}
-      {state.experience === "physics" && <PhysicsWall hands={hands} resetVersion={state.resetVersion} />}
-      {state.experience === "globe" && <GlobeNavigator hands={hands} resetVersion={state.resetVersion} />}
+      {state.experience === "slides" && <SlideDeck hands={hands} resetVersion={state.resetVersion} config={state.config} />}
+      {state.experience === "physics" && <PhysicsWall hands={hands} resetVersion={state.resetVersion} config={state.config} />}
+      {state.experience === "globe" && <MapNavigator hands={hands} resetVersion={state.resetVersion} config={state.config} />}
     </div>
     <GestureDwell hands={hands} onConfirm={reset} />
     <CameraBubble />

@@ -4,25 +4,40 @@ import { useEffect, useRef } from "react";
 import type { TrackedHand } from "@/lib/hand-types";
 import type { ExperienceProps } from "./types";
 
-type WallItem = { id: number; x: number; y: number; width: number; height: number; vx: number; vy: number; angle: number; spin: number; scale: number; hue: number; owners: Set<number>; cooldown: number };
+type WallItem = { id: number; x: number; y: number; width: number; height: number; vx: number; vy: number; angle: number; spin: number; scale: number; hue: number; owners: Set<number>; cooldown: number; zOrder: number };
 
 const makeItems = (): WallItem[] => Array.from({ length: 9 }, (_, index) => ({
   id: index, x: 0.1 + (index % 3) * 0.31 + Math.random() * 0.08, y: 0.12 + Math.floor(index / 3) * 0.29 + Math.random() * 0.05,
   width: index % 2 ? 0.16 : 0.19, height: index % 2 ? 0.19 : 0.14, vx: (Math.random() - 0.5) * 0.018, vy: (Math.random() - 0.5) * 0.014,
-  angle: (Math.random() - 0.5) * 0.18, spin: (Math.random() - 0.5) * 0.025, scale: 1, hue: [18, 48, 164, 265, 328][index % 5], owners: new Set(), cooldown: 0,
+  angle: (Math.random() - 0.5) * 0.18, spin: (Math.random() - 0.5) * 0.025, scale: 1, hue: [18, 48, 164, 265, 328][index % 5], owners: new Set(), cooldown: 0, zOrder: index,
 }));
 
-export function PhysicsWall({ hands, resetVersion }: ExperienceProps) {
+function containsHand(item: WallItem, hand: TrackedHand, width: number, height: number, padding: number) {
+  const dx = (hand.x - item.x) * width;
+  const dy = (hand.y - item.y) * height;
+  const cosine = Math.cos(item.angle);
+  const sine = Math.sin(item.angle);
+  const localX = dx * cosine + dy * sine;
+  const localY = -dx * sine + dy * cosine;
+  const halfWidth = item.width * width * item.scale / 2 + padding;
+  const halfHeight = item.height * height * item.scale / 2 + padding;
+  return Math.abs(localX) <= halfWidth && Math.abs(localY) <= halfHeight;
+}
+
+export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handsRef = useRef(hands);
+  const configRef = useRef(config);
   const itemsRef = useRef<WallItem[]>([]);
   const openReadyRef = useRef(new Map<number, number>());
   const grabOffsetsRef = useRef(new Map<number, { item: number; x: number; y: number }>());
   const twoHandRef = useRef(new Map<number, { distance: number; angle: number; scale: number; itemAngle: number }>());
+  const topZRef = useRef(10);
 
   useEffect(() => { handsRef.current = hands; }, [hands]);
+  useEffect(() => { configRef.current = config; }, [config]);
 
-  useEffect(() => { itemsRef.current = makeItems(); grabOffsetsRef.current.clear(); }, [resetVersion]);
+  useEffect(() => { itemsRef.current = makeItems(); grabOffsetsRef.current.clear(); topZRef.current = 10; }, [resetVersion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -43,19 +58,26 @@ export function PhysicsWall({ hands, resetVersion }: ExperienceProps) {
       const dt = Math.min((now - last) / 1000, 0.04); last = now;
       const liveHands = handsRef.current;
       const trackedIds = new Set(liveHands.map((hand) => hand.id));
+      const contactPadding = configRef.current.magneticContactPadding * 30;
+      const hoveredItems = new Set<number>();
 
       for (const hand of liveHands) {
         if (hand.visible && hand.gesture === "open") openReadyRef.current.set(hand.id, now);
         const grab = grabOffsetsRef.current.get(hand.id);
-        const holding = hand.visible && (hand.gesture === "fist" || hand.gesture === "pinch");
-        if (!grab && holding && now - (openReadyRef.current.get(hand.id) ?? -9999) < 2200) {
-          let nearest: WallItem | undefined; let nearestDistance = 0.18;
+        const holding = hand.visible && hand.gesture === "fist";
+        const intentReady = now - (openReadyRef.current.get(hand.id) ?? -9999) < 2200;
+        let nearest: WallItem | undefined;
+        if (!grab && hand.visible && intentReady) {
           for (const item of itemsRef.current) {
             if (item.cooldown > now) continue;
-            const d = Math.hypot(item.x - hand.x, item.y - hand.y);
-            if (d < nearestDistance) { nearest = item; nearestDistance = d; }
+            if (!containsHand(item, hand, width, height, contactPadding)) continue;
+            if (!nearest || item.zOrder > nearest.zOrder) nearest = item;
           }
+          if (nearest) hoveredItems.add(nearest.id);
+        }
+        if (!grab && holding && intentReady) {
           if (nearest) {
+            if (nearest.owners.size === 0) nearest.zOrder = topZRef.current++;
             nearest.owners.add(hand.id);
             grabOffsetsRef.current.set(hand.id, { item: nearest.id, x: nearest.x - hand.x, y: nearest.y - hand.y });
             openReadyRef.current.delete(hand.id);
@@ -75,7 +97,8 @@ export function PhysicsWall({ hands, resetVersion }: ExperienceProps) {
       }
       for (const [handId, grab] of grabOffsetsRef.current) if (!trackedIds.has(handId)) { itemsRef.current[grab.item]?.owners.delete(handId); grabOffsetsRef.current.delete(handId); }
 
-      for (const item of itemsRef.current) {
+      const paintOrder = [...itemsRef.current].sort((a, b) => a.zOrder - b.zOrder);
+      for (const item of paintOrder) {
         const owners = [...item.owners].map((id) => liveHands.find((hand) => hand.id === id)).filter(Boolean) as TrackedHand[];
         if (owners.length === 1) {
           const hand = owners[0], offset = grabOffsetsRef.current.get(hand.id)!;
@@ -102,15 +125,16 @@ export function PhysicsWall({ hands, resetVersion }: ExperienceProps) {
       context.clearRect(0, 0, width, height);
       context.fillStyle = "rgba(255,255,255,.035)";
       for (let x = 20; x < width; x += 48) for (let y = 20; y < height; y += 48) { context.beginPath(); context.arc(x, y, 1, 0, Math.PI * 2); context.fill(); }
-      for (const item of itemsRef.current) {
+      for (const item of paintOrder) {
         const w = item.width * width * item.scale, h = item.height * height * item.scale;
         context.save(); context.translate(item.x * width, item.y * height); context.rotate(item.angle);
-        context.shadowColor = item.owners.size ? `hsla(${item.hue},90%,60%,.7)` : "rgba(0,0,0,.45)"; context.shadowBlur = item.owners.size ? 35 : 18; context.shadowOffsetY = 8;
+        const hovered = hoveredItems.has(item.id);
+        context.shadowColor = item.owners.size ? `hsla(${item.hue},90%,60%,.7)` : hovered ? "rgba(255,255,255,.45)" : "rgba(0,0,0,.45)"; context.shadowBlur = item.owners.size ? 35 : hovered ? 28 : 18; context.shadowOffsetY = 8;
         const gradient = context.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); gradient.addColorStop(0, `hsl(${item.hue} 70% 62%)`); gradient.addColorStop(1, `hsl(${(item.hue + 55) % 360} 58% 24%)`);
         context.fillStyle = gradient; context.beginPath(); context.roundRect(-w / 2, -h / 2, w, h, 14); context.fill();
-        context.shadowColor = "transparent"; context.strokeStyle = item.owners.size ? "rgba(255,255,255,.88)" : "rgba(255,255,255,.2)"; context.lineWidth = item.owners.size ? 3 : 1; context.stroke();
+        context.shadowColor = "transparent"; context.strokeStyle = item.owners.size ? "rgba(255,255,255,.88)" : hovered ? "rgba(255,255,255,.72)" : "rgba(255,255,255,.2)"; context.lineWidth = item.owners.size ? 3 : hovered ? 2 : 1; context.stroke();
         context.fillStyle = "rgba(255,255,255,.86)"; context.font = "600 12px var(--font-mono)"; context.fillText(`OBJECT ${String(item.id + 1).padStart(2, "0")}`, -w / 2 + 15, -h / 2 + 24);
-        if (item.owners.size) { context.fillStyle = "rgba(255,255,255,.7)"; context.fillText(`${item.owners.size}× HELD`, -w / 2 + 15, h / 2 - 14); }
+        if (item.owners.size || hovered) { context.fillStyle = "rgba(255,255,255,.7)"; context.fillText(item.owners.size ? `${item.owners.size}× HELD` : "INSIDE · CLOSE TO HOLD", -w / 2 + 15, h / 2 - 14); }
         context.restore();
       }
       for (const hand of liveHands.filter((value) => value.visible)) {

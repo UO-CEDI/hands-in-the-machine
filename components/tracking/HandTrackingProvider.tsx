@@ -21,6 +21,12 @@ import type {
   TrackedHand,
   TrackingStatus,
 } from "@/lib/hand-types";
+import {
+  DEFAULT_INTERACTION_CONFIG,
+  INSTALLATION_STORAGE_KEY,
+  parseInstallationState,
+  type InteractionConfig,
+} from "@/lib/installation-state";
 
 const CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -43,17 +49,75 @@ function angle(a: NormalizedLandmark, b: NormalizedLandmark, c: NormalizedLandma
   return Math.acos(Math.max(-1, Math.min(1, dot / Math.max(lengths, 0.0001))));
 }
 
-function readGesture(points: NormalizedLandmark[]): HandGesture {
+type GestureMemory = {
+  gesture: HandGesture;
+  pendingGesture: HandGesture | null;
+  pendingSince: number;
+};
+
+function readGesture(
+  points: NormalizedLandmark[],
+  config: InteractionConfig,
+  previous: GestureMemory | undefined,
+  now: number,
+): GestureMemory {
   const palm = Math.max(distance(points[5], points[17]), 0.05);
-  if (distance(points[4], points[8]) / palm < 0.44) return "pinch";
+  const thumbIndexSpread = distance(points[4], points[8]) / palm;
   const fingers = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]] as const;
-  const bent = fingers.filter(([a, b, c]) => angle(points[a], points[b], points[c]) < 2.25).length;
-  if (bent >= 3) return "fist";
+  const bendThreshold = 2.5 - config.closedHandStrictness * 0.72;
+  const bent = fingers.filter(([a, b, c]) => angle(points[a], points[b], points[c]) < bendThreshold).length;
+  const requiredBentFingers = config.closedHandStrictness >= 0.55 ? 4 : 3;
   const extended = [8, 12, 16, 20].filter((tip) => distance(points[tip], points[0]) > palm * 1.65).length;
-  return extended >= 3 ? "open" : "neutral";
+  const clearFist = bent >= requiredBentFingers;
+  const clearOpen = extended === 4 && bent <= 1 && thumbIndexSpread > 0.48;
+  const current = previous?.gesture ?? "neutral";
+
+  // Exit bands are intentionally wider than entry bands. Once a state is
+  // established, ambiguous intermediate frames keep that state instead of
+  // flickering between open/closed/neutral.
+  if (current === "fist" && !clearOpen) {
+    return { gesture: "fist", pendingGesture: null, pendingSince: 0 };
+  }
+  if (current === "open" && !clearFist) {
+    return { gesture: "open", pendingGesture: null, pendingSince: 0 };
+  }
+
+  const target: HandGesture = clearFist
+    ? "fist"
+    : clearOpen
+        ? "open"
+        : "neutral";
+  if (target === "neutral") {
+    return previous
+      ? { gesture: current, pendingGesture: null, pendingSince: 0 }
+      : { gesture: "neutral", pendingGesture: null, pendingSince: 0 };
+  }
+  if (!previous || current === "neutral") {
+    return { gesture: target, pendingGesture: null, pendingSince: 0 };
+  }
+  if (target === current) {
+    return { gesture: current, pendingGesture: null, pendingSince: 0 };
+  }
+
+  const pendingSince = previous.pendingGesture === target
+    ? previous.pendingSince
+    : now;
+  const sourceStickiness = current === "open"
+    ? config.openHandStickiness
+    : config.closedHandStickiness;
+  const dwell = 60 + sourceStickiness * 170;
+  if (now - pendingSince >= dwell) {
+    return { gesture: target, pendingGesture: null, pendingSince: 0 };
+  }
+  return { gesture: current, pendingGesture: target, pendingSince };
 }
 
-type TrackMemory = TrackedHand & { rawX: number; rawY: number };
+type TrackMemory = TrackedHand & {
+  rawX: number;
+  rawY: number;
+  pendingGesture: HandGesture | null;
+  pendingSince: number;
+};
 
 export function HandTrackingProvider({ children }: { children: React.ReactNode }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -63,12 +127,13 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
   const frameRef = useRef(0);
   const lastVideoTimeRef = useRef(-1);
   const tracksRef = useRef<TrackMemory[]>([]);
+  const configRef = useRef<InteractionConfig>(DEFAULT_INTERACTION_CONFIG);
   const nextIdRef = useRef(1);
   const [hands, setHands] = useState<TrackedHand[]>([]);
   const [status, setStatus] = useState<TrackingStatus>("idle");
   const [message, setMessage] = useState("Camera permission is required");
 
-  const drawOverlay = useCallback((result: HandLandmarkerResult) => {
+  const drawOverlay = useCallback((result: HandLandmarkerResult, trackIds: number[]) => {
     const canvas = overlayRef.current;
     const video = videoRef.current;
     if (!canvas || !video) return;
@@ -78,7 +143,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
     canvas.height = video.videoHeight || 720;
     context.clearRect(0, 0, canvas.width, canvas.height);
     result.landmarks.forEach((points, index) => {
-      const hue = (index * 67 + 174) % 360;
+      const hue = ((trackIds[index] ?? index) * 67 + 174) % 360;
       context.strokeStyle = `hsla(${hue}, 90%, 72%, .86)`;
       context.fillStyle = "rgba(255,255,255,.9)";
       context.lineWidth = 3;
@@ -99,22 +164,40 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
   const updateTracks = useCallback((result: HandLandmarkerResult) => {
     const now = performance.now();
     const previous = tracksRef.current;
-    const used = new Set<number>();
-    const next: TrackMemory[] = result.landmarks.map((points, index) => {
-      const rawX = 1 - points[9].x;
-      const rawY = points[9].y;
-      let match: TrackMemory | undefined;
-      let best = 0.2;
-      for (const candidate of previous) {
-        if (used.has(candidate.id) || now - candidate.lastSeen > 550) continue;
-        const candidateDistance = Math.hypot(candidate.rawX - rawX, candidate.rawY - rawY);
-        if (candidateDistance < best) {
-          best = candidateDistance;
-          match = candidate;
-        }
+    const detections = result.landmarks.map((points, index) => ({
+      rawX: 1 - points[9].x,
+      rawY: points[9].y,
+      label: result.handedness[index]?.[0]?.categoryName ?? "Unknown",
+    }));
+    const matches = new Map<number, TrackMemory>();
+    const usedTracks = new Set<number>();
+    const candidates: { detection: number; track: TrackMemory; cost: number }[] = [];
+
+    for (const [detection, hand] of detections.entries()) {
+      for (const track of previous) {
+        const age = (now - track.lastSeen) / 1000;
+        if (age > 0.85) continue;
+        const predictionTime = Math.min(age, 0.32);
+        const predictedX = track.rawX + track.velocityX * predictionTime;
+        const predictedY = track.rawY + track.velocityY * predictionTime;
+        const spatialDistance = Math.hypot(predictedX - hand.rawX, predictedY - hand.rawY);
+        const recoveryRadius = 0.16 + Math.min(age * 0.48, 0.25);
+        if (spatialDistance > recoveryRadius) continue;
+        const handednessPenalty = track.label !== "Unknown" && hand.label !== "Unknown" && track.label !== hand.label ? 0.045 : 0;
+        candidates.push({ detection, track, cost: spatialDistance + handednessPenalty });
       }
+    }
+    candidates.sort((a, b) => a.cost - b.cost);
+    for (const candidate of candidates) {
+      if (matches.has(candidate.detection) || usedTracks.has(candidate.track.id)) continue;
+      matches.set(candidate.detection, candidate.track);
+      usedTracks.add(candidate.track.id);
+    }
+
+    const next: TrackMemory[] = result.landmarks.map((points, index) => {
+      const { rawX, rawY } = detections[index];
+      const match = matches.get(index);
       const id = match?.id ?? nextIdRef.current++;
-      used.add(id);
       const elapsed = Math.max((now - (match?.lastSeen ?? now)) / 1000, 1 / 120);
       const x = match ? match.x + (rawX - match.x) * 0.48 : rawX;
       const y = match ? match.y + (rawY - match.y) * 0.48 : rawY;
@@ -122,6 +205,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       const instantVy = match ? (y - match.y) / elapsed : 0;
       const velocityX = match ? match.velocityX * 0.62 + instantVx * 0.38 : 0;
       const velocityY = match ? match.velocityY * 0.62 + instantVy * 0.38 : 0;
+      const gesture = readGesture(points, configRef.current, match, now);
       return {
         id,
         label: result.handedness[index]?.[0]?.categoryName ?? `Hand ${id}`,
@@ -133,14 +217,16 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
         velocityX,
         velocityY,
         speed: Math.hypot(velocityX, velocityY),
-        gesture: readGesture(points),
+        gesture: gesture.gesture,
+        pendingGesture: gesture.pendingGesture,
+        pendingSince: gesture.pendingSince,
         visible: true,
         lastSeen: now,
       };
     });
     // Preserve brief dropouts so experiences can release ownership gracefully.
     for (const old of previous) {
-      if (!used.has(old.id) && now - old.lastSeen < 360) next.push({ ...old, visible: false });
+      if (!usedTracks.has(old.id) && now - old.lastSeen < 850) next.push({ ...old, visible: false });
     }
     tracksRef.current = next;
     setHands(next.map((track) => ({
@@ -156,6 +242,20 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       visible: track.visible,
       lastSeen: track.lastSeen,
     })));
+    return next.slice(0, result.landmarks.length).map((track) => track.id);
+  }, []);
+
+  useEffect(() => {
+    configRef.current = parseInstallationState(
+      localStorage.getItem(INSTALLATION_STORAGE_KEY),
+    ).config;
+    const receiveConfig = (event: StorageEvent) => {
+      if (event.key === INSTALLATION_STORAGE_KEY) {
+        configRef.current = parseInstallationState(event.newValue).config;
+      }
+    };
+    window.addEventListener("storage", receiveConfig);
+    return () => window.removeEventListener("storage", receiveConfig);
   }, []);
 
   const startLoop = useCallback(() => {
@@ -166,8 +266,8 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
         lastVideoTimeRef.current = video.currentTime;
         try {
           const result = landmarker.detectForVideo(video, performance.now());
-          drawOverlay(result);
-          updateTracks(result);
+          const trackIds = updateTracks(result);
+          drawOverlay(result, trackIds);
         } catch (error) {
           console.error(error);
         }
