@@ -31,7 +31,7 @@ export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
   const itemsRef = useRef<WallItem[]>([]);
   const openReadyRef = useRef(new Map<number, number>());
   const grabOffsetsRef = useRef(new Map<number, { item: number; x: number; y: number }>());
-  const twoHandRef = useRef(new Map<number, { distance: number; angle: number; scale: number; itemAngle: number }>());
+  const twoHandRef = useRef(new Map<number, { distance: number; angle: number; scale: number; itemAngle: number; acquiredAt: number }>());
   const topZRef = useRef(10);
 
   useEffect(() => { handsRef.current = hands; }, [hands]);
@@ -62,9 +62,9 @@ export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
       const hoveredItems = new Set<number>();
 
       for (const hand of liveHands) {
-        if (hand.visible && hand.gesture === "open") openReadyRef.current.set(hand.id, now);
+        if (hand.visible && hand.gesture === "open" && !hand.pinching) openReadyRef.current.set(hand.id, now);
         const grab = grabOffsetsRef.current.get(hand.id);
-        const holding = hand.visible && hand.gesture === "fist";
+        const holding = hand.visible && (hand.gesture === "fist" || hand.pinching);
         const intentReady = now - (openReadyRef.current.get(hand.id) ?? -9999) < 2200;
         let nearest: WallItem | undefined;
         if (!grab && hand.visible && intentReady) {
@@ -108,10 +108,26 @@ export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
         } else if (owners.length >= 2) {
           const [a, b] = owners; const d = Math.hypot(a.x - b.x, a.y - b.y); const handAngle = Math.atan2(b.y - a.y, b.x - a.x);
           let start = twoHandRef.current.get(item.id);
-          if (!start) { start = { distance: d, angle: handAngle, scale: item.scale, itemAngle: item.angle }; twoHandRef.current.set(item.id, start); }
-          item.x += ((a.x + b.x) / 2 - item.x) * 0.34; item.y += ((a.y + b.y) / 2 - item.y) * 0.34;
-          item.scale = Math.max(0.55, Math.min(2.2, start.scale * d / Math.max(start.distance, 0.03)));
-          item.angle = start.itemAngle + handAngle - start.angle; item.vx = (a.velocityX + b.velocityX) * 0.18; item.vy = (a.velocityY + b.velocityY) * 0.18;
+          if (!start) { start = { distance: d, angle: handAngle, scale: item.scale, itemAngle: item.angle, acquiredAt: now }; twoHandRef.current.set(item.id, start); }
+          if (now - start.acquiredAt < 280) {
+            const offset = grabOffsetsRef.current.get(a.id);
+            if (offset) {
+              const tx = a.x + offset.x, ty = a.y + offset.y;
+              item.vx = (tx - item.x) * 13; item.vy = (ty - item.y) * 13;
+              item.x += (tx - item.x) * 0.38; item.y += (ty - item.y) * 0.38;
+            }
+            start.distance = d; start.angle = handAngle; start.scale = item.scale; start.itemAngle = item.angle;
+          } else {
+            item.x += ((a.x + b.x) / 2 - item.x) * 0.34; item.y += ((a.y + b.y) / 2 - item.y) * 0.34;
+            const targetScale = Math.max(0.55, Math.min(2.2, start.scale * d / Math.max(start.distance, 0.03)));
+            const maximumScaleStep = dt * 0.65;
+            item.scale += Math.max(-maximumScaleStep, Math.min(maximumScaleStep, targetScale - item.scale));
+            const targetAngle = start.itemAngle + handAngle - start.angle;
+            const angleDelta = Math.atan2(Math.sin(targetAngle - item.angle), Math.cos(targetAngle - item.angle));
+            const maximumAngleStep = dt * 2.4;
+            item.angle += Math.max(-maximumAngleStep, Math.min(maximumAngleStep, angleDelta));
+            item.vx = (a.velocityX + b.velocityX) * 0.18; item.vy = (a.velocityY + b.velocityY) * 0.18;
+          }
         } else {
           twoHandRef.current.delete(item.id); item.x += item.vx * dt; item.y += item.vy * dt; item.angle += item.spin * dt;
           const damping = Math.pow(0.982, dt * 60); item.vx *= damping; item.vy *= damping; item.spin *= damping;
@@ -134,7 +150,7 @@ export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
         context.fillStyle = gradient; context.beginPath(); context.roundRect(-w / 2, -h / 2, w, h, 14); context.fill();
         context.shadowColor = "transparent"; context.strokeStyle = item.owners.size ? "rgba(255,255,255,.88)" : hovered ? "rgba(255,255,255,.72)" : "rgba(255,255,255,.2)"; context.lineWidth = item.owners.size ? 3 : hovered ? 2 : 1; context.stroke();
         context.fillStyle = "rgba(255,255,255,.86)"; context.font = "600 12px var(--font-mono)"; context.fillText(`OBJECT ${String(item.id + 1).padStart(2, "0")}`, -w / 2 + 15, -h / 2 + 24);
-        if (item.owners.size || hovered) { context.fillStyle = "rgba(255,255,255,.7)"; context.fillText(item.owners.size ? `${item.owners.size}× HELD` : "INSIDE · CLOSE TO HOLD", -w / 2 + 15, h / 2 - 14); }
+        if (item.owners.size || hovered) { context.fillStyle = "rgba(255,255,255,.7)"; context.fillText(item.owners.size ? `${item.owners.size}× HELD` : "INSIDE · PINCH OR CLOSE", -w / 2 + 15, h / 2 - 14); }
         context.restore();
       }
       for (const hand of liveHands.filter((value) => value.visible)) {
@@ -146,5 +162,5 @@ export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
     frame = requestAnimationFrame(draw); return () => cancelAnimationFrame(frame);
   }, []);
 
-  return <section className="physics-experience"><canvas ref={canvasRef} /><div className="experience-instructions"><span>01 · OPEN</span><span>02 · CLOSE TO CLAIM</span><span>03 · FLICK TO LAUNCH</span></div><div className="physics-title"><p>MULTI-USER FIELD</p><h2>Magnetic<br />Wall</h2></div></section>;
+  return <section className="physics-experience"><canvas ref={canvasRef} /><div className="experience-instructions"><span>01 · OPEN</span><span>02 · PINCH OR CLOSE TO CLAIM</span><span>03 · FLICK TO LAUNCH</span></div><div className="physics-title"><p>MULTI-USER FIELD</p><h2>Magnetic<br />Wall</h2></div></section>;
 }

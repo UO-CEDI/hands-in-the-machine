@@ -9,7 +9,7 @@ export function GestureDwell({ hands, onConfirm }: { hands: TrackedHand[]; onCon
   const originRef = useRef<{ x: number; y: number } | null>(null);
   const firedRef = useRef(false);
   const [progress, setProgress] = useState(0);
-  const candidate = hands.find((hand) => hand.visible && hand.gesture === "open" && hand.x < 0.19 && hand.y < 0.22);
+  const candidate = hands.find((hand) => hand.visible && hand.gesture === "open" && !hand.pinching && hand.x < 0.19 && hand.y < 0.22);
   useEffect(() => {
     if (!candidate) { startRef.current = 0; originRef.current = null; firedRef.current = false; setProgress(0); return; }
     if (!originRef.current || Math.hypot(candidate.x - originRef.current.x, candidate.y - originRef.current.y) > 0.035) { originRef.current = { x: candidate.x, y: candidate.y }; startRef.current = performance.now(); firedRef.current = false; setProgress(0); return; }

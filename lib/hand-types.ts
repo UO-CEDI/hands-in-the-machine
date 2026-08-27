@@ -12,6 +12,8 @@ export type TrackedHand = {
   velocityY: number;
   speed: number;
   gesture: HandGesture;
+  pinching: boolean;
+  pinchDistance: number;
   visible: boolean;
   lastSeen: number;
 };

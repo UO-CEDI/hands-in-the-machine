@@ -71,11 +71,12 @@ function readGesture(
   const clearFist = bent >= requiredBentFingers;
   const clearOpen = extended === 4 && bent <= 1 && thumbIndexSpread > 0.48;
   const current = previous?.gesture ?? "neutral";
+  const clearFistRelease = extended >= 3 && bent <= 1 && thumbIndexSpread > 0.34;
 
   // Exit bands are intentionally wider than entry bands. Once a state is
   // established, ambiguous intermediate frames keep that state instead of
   // flickering between open/closed/neutral.
-  if (current === "fist" && !clearOpen) {
+  if (current === "fist" && !clearFistRelease) {
     return { gesture: "fist", pendingGesture: null, pendingSince: 0 };
   }
   if (current === "open" && !clearFist) {
@@ -84,7 +85,7 @@ function readGesture(
 
   const target: HandGesture = clearFist
     ? "fist"
-    : clearOpen
+    : clearOpen || (current === "fist" && clearFistRelease)
         ? "open"
         : "neutral";
   if (target === "neutral") {
@@ -105,11 +106,71 @@ function readGesture(
   const sourceStickiness = current === "open"
     ? config.openHandStickiness
     : config.closedHandStickiness;
-  const dwell = 60 + sourceStickiness * 170;
+  const dwell = current === "fist"
+    ? 40 + sourceStickiness * 105
+    : 60 + sourceStickiness * 170;
   if (now - pendingSince >= dwell) {
     return { gesture: target, pendingGesture: null, pendingSince: 0 };
   }
   return { gesture: current, pendingGesture: target, pendingSince };
+}
+
+type PinchMemory = {
+  pinching: boolean;
+  pinchMetric: number;
+  pendingPinch: boolean | null;
+  pendingPinchSince: number;
+};
+
+function readPinch(
+  points: NormalizedLandmark[],
+  config: InteractionConfig,
+  previous: PinchMemory | undefined,
+  now: number,
+): PinchMemory {
+  // Use whichever palm axis is most visible. This avoids making a camera-facing
+  // or rotated hand look artificially small through foreshortening.
+  const palm = Math.max(
+    distance(points[5], points[17]),
+    distance(points[0], points[9]),
+    0.035,
+  );
+  const rawPinchMetric = distance(points[4], points[8]) / palm;
+  const previousMetric = previous && Number.isFinite(previous.pinchMetric)
+    ? previous.pinchMetric
+    : rawPinchMetric;
+  const pinchMetric = previousMetric * 0.48 + rawPinchMetric * 0.52;
+  const current = previous?.pinching ?? false;
+  const contactThreshold = config.pinchContactDistance;
+  const clearContact = pinchMetric <= contactThreshold;
+  const plausibleContact = pinchMetric <= contactThreshold + 0.18;
+  const clearSeparation = rawPinchMetric >= config.pinchReleaseDistance
+    && pinchMetric >= config.pinchReleaseDistance - 0.1;
+
+  // The dead band is intentional: inconclusive frames retain the last known
+  // pinch state. Release requires positive evidence that the fingertips have
+  // separated, not merely the absence of a confident contact measurement.
+  if (current && !clearSeparation) {
+    return { pinching: true, pinchMetric, pendingPinch: null, pendingPinchSince: 0 };
+  }
+  if (!current && !clearContact) {
+    if (previous?.pendingPinch === true && plausibleContact) {
+      return { pinching: false, pinchMetric, pendingPinch: true, pendingPinchSince: previous.pendingPinchSince };
+    }
+    return { pinching: false, pinchMetric, pendingPinch: null, pendingPinchSince: 0 };
+  }
+
+  const target = !current;
+  const pendingSince = previous?.pendingPinch === target
+    ? previous.pendingPinchSince
+    : now;
+  const dwell = target
+    ? 130
+    : 45 + config.pinchStickiness * 85;
+  if (now - pendingSince >= dwell) {
+    return { pinching: target, pinchMetric, pendingPinch: null, pendingPinchSince: 0 };
+  }
+  return { pinching: current, pinchMetric, pendingPinch: target, pendingPinchSince: pendingSince };
 }
 
 type TrackMemory = TrackedHand & {
@@ -119,6 +180,9 @@ type TrackMemory = TrackedHand & {
   sizeAccepted: boolean;
   pendingGesture: HandGesture | null;
   pendingSince: number;
+  pinchMetric: number;
+  pendingPinch: boolean | null;
+  pendingPinchSince: number;
 };
 
 type OverlayTrack = { id: number; accepted: boolean };
@@ -213,6 +277,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       const velocityX = match ? match.velocityX * 0.62 + instantVx * 0.38 : 0;
       const velocityY = match ? match.velocityY * 0.62 + instantVy * 0.38 : 0;
       const gesture = readGesture(points, configRef.current, match, now);
+      const pinch = readPinch(points, configRef.current, match, now);
       const minimumHandSize = configRef.current.minimumHandSize;
       const maximumHandSize = configRef.current.maximumHandSize;
       const passesMinimum = minimumHandSize <= 0
@@ -234,8 +299,13 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
         velocityY,
         speed: Math.hypot(velocityX, velocityY),
         gesture: gesture.gesture,
+        pinching: pinch.pinching,
+        pinchDistance: pinch.pinchMetric,
+        pinchMetric: pinch.pinchMetric,
         pendingGesture: gesture.pendingGesture,
         pendingSince: gesture.pendingSince,
+        pendingPinch: pinch.pendingPinch,
+        pendingPinchSince: pinch.pendingPinchSince,
         visible: true,
         lastSeen: now,
       };
@@ -255,6 +325,8 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       velocityY: track.velocityY,
       speed: track.speed,
       gesture: track.gesture,
+      pinching: track.pinching,
+      pinchDistance: track.pinchDistance,
       visible: track.visible,
       lastSeen: track.lastSeen,
     })));

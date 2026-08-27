@@ -29,20 +29,20 @@ not support it.
 ## Experiences
 
 - **Threshold Slides** — an eight-page circular deck with full-height side
-  regions, close-fist-and-pull navigation, a commit threshold, and spring-back
-  cancellation.
+  regions, persistent two-finger swipe or close-fist-and-pull navigation, a
+  commit threshold, and spring-back cancellation.
 - **Magnetic Wall** — six-hand intent gating, independent ownership, shared
-  two-hand transform, launch velocity, damping, bounce, cooldown, and dropout
-  tolerance.
+  pinch-or-fist ownership, shared two-hand transform, launch velocity, damping,
+  bounce, cooldown, and dropout tolerance.
 - **Gesture Map** — a MapLibre view using OpenStreetMap raster tiles, with
-  one-fist panning and stable two-fist zoom and rotation. It requires network access for
-  map tiles but no API key; a gesture-responsive local preview remains beneath
-  the map while tiles load or if they are unavailable.
+  one-hand pinch-or-fist panning and stable two-hand zoom and rotation. It
+  requires network access for map tiles but no API key; a gesture-responsive
+  local preview remains beneath the map while tiles load or if unavailable.
 - **Cipher Grid** — a multi-participant CRT number field with hand-reactive
   distortion, five revealable in-grid groups per seeded round, open-palm intent
-  gating, fist-driven extraction, animated row refill, automatic feeding into
-  any reusable participant-chosen bay, stable per-hand ownership colours, and
-  loops.
+  gating, pinch-or-fist extraction, animated row refill, automatic feeding
+  into any reusable participant-chosen bay, stable per-hand ownership colours,
+  and loops.
 
 An open palm held steadily in the upper-left reset target fills a visible dwell
 bar and resets the current experience. This deliberately requires both posture
@@ -51,11 +51,13 @@ and dwell time to avoid accidental destructive actions.
 ## Live tracking configuration
 
 Open **Tracking config** in the operator footer to adjust closed-fist
-strictness, separate open/fist stickiness, and Magnetic Wall contact tolerance
-while the display is running. The tracker uses hysteresis: established open
-and fist states each have their own retention tolerance, survive ambiguous
-intermediate frames, and only change
-after a clearly opposing gesture is sustained. The values use the same
-synchronized installation state as experience selection. At the recommended
-zero-pixel Wall tolerance, the tracked hand centre must be inside a card's
-visible rotated and scaled boundary before it can be claimed.
+strictness, separate open/fist/pinch stickiness, independent palm-normalized
+pinch detection and release distances, the accepted apparent hand-size range,
+and Magnetic Wall contact tolerance while the display is running. The tracker
+uses hysteresis: established gestures survive ambiguous intermediate frames
+and only change after clear opposing evidence is sustained. Pinch is an
+independent, tolerant thumb-to-index near-contact state, so fingertip centres
+need not overlap and the other fingers may remain open or closed. The values
+use the same synchronized installation state as experience selection. At the
+recommended zero-pixel Wall tolerance, the tracked hand centre must be inside a
+card's visible rotated and scaled boundary before it can be claimed.

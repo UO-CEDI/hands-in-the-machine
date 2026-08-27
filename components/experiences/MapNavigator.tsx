@@ -78,7 +78,7 @@ export function MapNavigator({ hands, resetVersion }: ExperienceProps) {
         twoStart = null; twoPrevious = null; onePrevious = null;
       }
       const eligible = handsRef.current
-        .filter((hand) => hand.visible && hand.gesture === "fist")
+        .filter((hand) => hand.visible && (hand.gesture === "fist" || hand.pinching))
         .sort((a, b) => a.id - b.id);
       let grabbed = activePair
         ? activePair.map((id) => eligible.find((hand) => hand.id === id)).filter((hand) => hand !== undefined)
@@ -182,7 +182,7 @@ export function MapNavigator({ hands, resetVersion }: ExperienceProps) {
       </div>
       <div ref={mapHostRef} className={`maplibre-map ${mapReady ? "is-live" : ""}`} />
       <HandPresenceLayer hands={hands} variant="light" emphasis />
-      <div className="map-copy"><p>GESTURE MAP · OPENSTREETMAP</p><h2>Move through the city</h2><span>One fist pans · Two zoom and rotate</span></div>
+      <div className="map-copy"><p>GESTURE MAP · OPENSTREETMAP</p><h2>Move through the city</h2><span>Pinch or fist to pan · Two zoom and rotate</span></div>
       <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
       <div className="map-location"><i /> WELLINGTON<br />AOTEAROA NEW ZEALAND</div>
     </section>

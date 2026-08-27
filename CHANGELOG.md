@@ -3,6 +3,30 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.5.0 — Pinch interaction
+
+Committed: 2026-08-28 00:42:26 NZST
+
+- Added an independent thumb-to-index pinch state to the shared tracker while
+  preserving the existing open-palm, closed-fist, and two-finger gestures.
+- Enabled pinch-or-fist grabbing in **Magnetic Wall**, **Gesture Map**, and
+  **Cipher Grid**, including one- and two-hand map interaction.
+- Added palm-normalized pinch geometry with a stable palm scale, smoothed gap
+  measurements, near-contact tolerance, activation confirmation, and explicit
+  separation evidence for release.
+- Added independent operator controls for pinch detection distance, pinch
+  release distance, and pinch stickiness, with live measured gap values on the
+  hand labels for installation calibration.
+- Improved closed-fist-to-open-palm release responsiveness while retaining
+  hysteresis against ambiguous intermediate poses.
+- Protected open-palm-only actions from active pinches and retained Magnetic
+  Wall's open-before-grab intent requirement.
+- Added stable two-owner acquisition and rate-limited scale and rotation in
+  Magnetic Wall so transient hands cannot abruptly transform an object.
+- Updated experience instructions and project documentation for the shared
+  pinch interaction language.
+- Validated the release with ESLint and an optimized Next.js production build.
+
 ## 0.4.0 — Gesture and installation calibration
 
 Committed: 2026-08-27 16:54:14 NZST

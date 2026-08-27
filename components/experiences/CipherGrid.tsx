@@ -117,7 +117,7 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
   const roundRef = useRef(0);
   const assignmentsRef = useRef(emptyBins());
   const armedHandsRef = useRef(new Set<number>());
-  const closedHandsRef = useRef(new Set<number>());
+  const grabHandsRef = useRef(new Set<number>());
   const hoveredBinsRef = useRef<number[]>([]);
   const completeAtRef = useRef(0);
   const [round, setRound] = useState(0);
@@ -130,7 +130,7 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
     fieldRef.current = makeField(0);
     assignmentsRef.current = emptyBins();
     armedHandsRef.current.clear();
-    closedHandsRef.current.clear();
+    grabHandsRef.current.clear();
     hoveredBinsRef.current = [];
     completeAtRef.current = 0;
     setRound(0);
@@ -276,7 +276,7 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
         fieldRef.current = makeField(nextRound);
         assignmentsRef.current = emptyBins();
         armedHandsRef.current.clear();
-        closedHandsRef.current.clear();
+        grabHandsRef.current.clear();
         hoveredBinsRef.current = [];
         completeAtRef.current = 0;
         setRound(nextRound);
@@ -331,8 +331,9 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
         if (progress >= 1) finishFeeding(cluster, now);
       }
       for (const hand of localHands) {
+        const grabbing = hand.gesture === "fist" || hand.pinching;
         let held = field.clusters.find((cluster) => cluster.heldBy === hand.id);
-        if (held && hand.gesture === "fist") {
+        if (held && grabbing) {
           held.x += (hand.px / width + held.offsetX - held.x) * 0.48;
           held.y += (hand.py / height + held.offsetY - held.y) * 0.48;
           held.reveal += (1 - held.reveal) * 0.3;
@@ -344,19 +345,19 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
           if (exactBin >= 0) {
             startFeeding(held, exactBin, now);
             held = undefined;
-          } else if (hand.gesture === "fist") {
+          } else if (grabbing) {
             const candidateBin = approachingBinAt(clusterScreenX, clusterScreenY);
             if (candidateBin >= 0) nextHoveredBins.add(candidateBin);
           }
         }
-        if (hand.gesture === "open") {
+        if (hand.gesture === "open" && !hand.pinching) {
           armedHandsRef.current.add(hand.id);
-          closedHandsRef.current.delete(hand.id);
+          grabHandsRef.current.delete(hand.id);
           if (held) sendHome(held);
           continue;
         }
-        if (hand.gesture !== "fist" || closedHandsRef.current.has(hand.id)) continue;
-        closedHandsRef.current.add(hand.id);
+        if (!grabbing || grabHandsRef.current.has(hand.id)) continue;
+        grabHandsRef.current.add(hand.id);
         if (!armedHandsRef.current.has(hand.id) || held || completeAtRef.current) continue;
         armedHandsRef.current.delete(hand.id);
         let nearest: NumberCluster | undefined;
@@ -459,7 +460,7 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
         <canvas ref={canvasRef} />
         <div className="cipher-scanlines" />
         <header className="cipher-header"><strong>SIENA</strong><span>01 DRAG CIPHER</span><i>H/M</i></header>
-        <div className="cipher-brief"><p>{complete ? "FIELD CLASSIFIED" : "FIND THE SIGNAL IN THE FIELD"}</p><span>{complete ? "Generating next field…" : "Sweep to reveal · close fist to extract · carry fully into any numbered bay"}</span></div>
+        <div className="cipher-brief"><p>{complete ? "FIELD CLASSIFIED" : "FIND THE SIGNAL IN THE FIELD"}</p><span>{complete ? "Generating next field…" : "Sweep to reveal · pinch or close fist to extract · carry fully into any numbered bay"}</span></div>
         <div className="cipher-progress" ref={binRowRef}>
           {bins.map((contents, index) => <div aria-label={`Bin ${index + 1}: ${contents.length} of ${CLUSTER_COUNT}`} className={hoveredBins.includes(index) ? "is-drop-target" : ""} key={index}><span>{index + 1}</span><em className="cipher-bin-progress"><u style={{ transform: `scaleX(${contents.length / CLUSTER_COUNT})` }} /></em><b className="cipher-bin-lid"><i /><i /></b></div>)}
         </div>

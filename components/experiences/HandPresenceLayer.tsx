@@ -8,9 +8,10 @@ export function HandPresenceLayer({ hands, variant, emphasis = false }: { hands:
       {hands.filter((hand) => hand.visible).map((hand) => {
         const hue = (hand.id * 67 + 174) % 360;
         const velocityScale = Math.min(hand.speed * 11, 34);
+        const displayedGesture = hand.pinching ? "pinch" : hand.gesture;
         return (
           <div
-            className={`world-hand world-hand--${hand.gesture}`}
+            className={`world-hand world-hand--${displayedGesture}`}
             key={hand.id}
             style={{
               left: `${hand.x * 100}%`,
@@ -23,7 +24,7 @@ export function HandPresenceLayer({ hands, variant, emphasis = false }: { hands:
             <i className="world-hand__trail" />
             <i className="world-hand__outer" />
             <i className="world-hand__inner" />
-            <span>H{String(hand.id).padStart(2, "0")} · {hand.gesture}</span>
+            <span>H{String(hand.id).padStart(2, "0")} · {displayedGesture} · {Math.round(hand.pinchDistance * 100)}% gap</span>
           </div>
         );
       })}
