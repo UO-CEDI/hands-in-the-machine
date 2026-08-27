@@ -1,7 +1,7 @@
 export const INSTALLATION_STORAGE_KEY = "hands-in-the-machine:installation:v1";
 
 export const EXPERIENCES = [
-  { id: "slides", label: "Threshold Slides", detail: "Close fist, pull, loop" },
+  { id: "slides", label: "Threshold Slides", detail: "Two-finger swipe or fist pull" },
   { id: "physics", label: "Magnetic Wall", detail: "Grab, share, launch" },
   { id: "globe", label: "Gesture Map", detail: "Pan, zoom, explore" },
   { id: "cipher", label: "Cipher Grid", detail: "Scan, close fist, decode" },
@@ -14,6 +14,8 @@ export type InteractionConfig = {
   openHandStickiness: number;
   closedHandStickiness: number;
   magneticContactPadding: number;
+  minimumHandSize: number;
+  maximumHandSize: number;
 };
 
 export const DEFAULT_INTERACTION_CONFIG: InteractionConfig = {
@@ -21,6 +23,8 @@ export const DEFAULT_INTERACTION_CONFIG: InteractionConfig = {
   openHandStickiness: 0.72,
   closedHandStickiness: 0.76,
   magneticContactPadding: 0,
+  minimumHandSize: 0,
+  maximumHandSize: 0,
 };
 
 export type InstallationState = {
@@ -71,6 +75,14 @@ export function parseInstallationState(raw: string | null): InstallationState {
         magneticContactPadding: finiteUnit(
           value.config?.magneticContactPadding,
           DEFAULT_INTERACTION_CONFIG.magneticContactPadding,
+        ),
+        minimumHandSize: finiteUnit(
+          value.config?.minimumHandSize,
+          DEFAULT_INTERACTION_CONFIG.minimumHandSize,
+        ),
+        maximumHandSize: finiteUnit(
+          value.config?.maximumHandSize,
+          DEFAULT_INTERACTION_CONFIG.maximumHandSize,
         ),
       },
     };

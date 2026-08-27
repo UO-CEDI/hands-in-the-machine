@@ -2,6 +2,8 @@
 /* eslint-disable react-hooks/set-state-in-effect -- live tracker samples are the interaction event source */
 
 import { useEffect, useRef, useState } from "react";
+import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
+import type { TrackedHand } from "@/lib/hand-types";
 import type { ExperienceProps } from "./types";
 import { HandPresenceLayer } from "./HandPresenceLayer";
 
@@ -22,12 +24,57 @@ const EDGE_ZONE_WIDTH = 0.35;
 
 type Motion = {
   handId: number;
+  input: "fist" | "two-finger";
   direction: 1 | -1;
   startX: number;
   amount: number;
 };
 
 type SettlingMotion = Motion & { commit: boolean };
+
+type TwoFingerPoint = { x: number; y: number };
+type TwoFingerMemory = {
+  active: boolean;
+  candidateSince: number;
+  lastMatched: number;
+  point: TwoFingerPoint;
+};
+
+const landmarkDistance = (a: NormalizedLandmark, b: NormalizedLandmark) =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+function jointAngle(a: NormalizedLandmark, b: NormalizedLandmark, c: NormalizedLandmark) {
+  const ab = [a.x - b.x, a.y - b.y, a.z - b.z];
+  const cb = [c.x - b.x, c.y - b.y, c.z - b.z];
+  const dot = ab[0] * cb[0] + ab[1] * cb[1] + ab[2] * cb[2];
+  const lengths = Math.hypot(...ab) * Math.hypot(...cb);
+  return Math.acos(Math.max(-1, Math.min(1, dot / Math.max(lengths, 0.0001))));
+}
+
+function measureTwoFingerPose(hand: TrackedHand) {
+  const points = hand.landmarks;
+  if (points.length < 21) return null;
+  const palm = Math.max(landmarkDistance(points[5], points[17]), 0.04);
+  const indexAngle = jointAngle(points[5], points[6], points[8]);
+  const middleAngle = jointAngle(points[9], points[10], points[12]);
+  const ringAngle = jointAngle(points[13], points[14], points[16]);
+  const pinkyAngle = jointAngle(points[17], points[18], points[20]);
+  const indexReach = landmarkDistance(points[8], points[0]) / palm;
+  const middleReach = landmarkDistance(points[12], points[0]) / palm;
+  const tipSpread = landmarkDistance(points[8], points[12]) / palm;
+  return {
+    point: {
+      x: 1 - (points[8].x + points[12].x) / 2,
+      y: (points[8].y + points[12].y) / 2,
+    },
+    clear: indexAngle > 2.5 && middleAngle > 2.5
+      && ringAngle < 2.38 && pinkyAngle < 2.38
+      && indexReach > 1.55 && middleReach > 1.55 && tipSpread < 1.3,
+    tolerant: indexAngle > 2.25 && middleAngle > 2.25
+      && ringAngle < 2.68 && pinkyAngle < 2.68
+      && indexReach > 1.32 && middleReach > 1.32 && tipSpread < 1.7,
+  };
+}
 
 function SlideContent({ slide, className, style, onSettled }: { slide: (typeof SLIDES)[number]; className: string; style?: React.CSSProperties; onSettled?: () => void }) {
   return (
@@ -49,13 +96,64 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
   const [drag, setDrag] = useState<Motion | null>(null);
   const [settling, setSettling] = useState<SettlingMotion | null>(null);
   const armedHandsRef = useRef(new Map<number, boolean>());
+  const twoFingerMemoryRef = useRef(new Map<number, TwoFingerMemory>());
 
   useEffect(() => {
     setIndex(0); setDrag(null); setSettling(null);
     armedHandsRef.current.clear();
+    twoFingerMemoryRef.current.clear();
   }, [resetVersion]);
 
   useEffect(() => {
+    const now = performance.now();
+    const twoFingerPoints = new Map<number, TwoFingerPoint>();
+    const observedIds = new Set<number>();
+    for (const hand of hands) {
+      if (!hand.visible) continue;
+      observedIds.add(hand.id);
+      const pose = measureTwoFingerPose(hand);
+      const previous = twoFingerMemoryRef.current.get(hand.id);
+      let memory: TwoFingerMemory = previous ?? {
+        active: false,
+        candidateSince: 0,
+        lastMatched: 0,
+        point: pose?.point ?? { x: hand.x, y: hand.y },
+      };
+      if (memory.active) {
+        if (pose?.tolerant) {
+          memory = {
+            ...memory,
+            lastMatched: now,
+            point: {
+              x: memory.point.x * 0.38 + pose.point.x * 0.62,
+              y: memory.point.y * 0.38 + pose.point.y * 0.62,
+            },
+          };
+        } else if (now - memory.lastMatched > 360) {
+          memory = { ...memory, active: false, candidateSince: 0 };
+        }
+      } else if (pose?.clear || (pose?.tolerant && memory.candidateSince > 0)) {
+        const candidateSince = memory.candidateSince || now;
+        memory = {
+          ...memory,
+          candidateSince,
+          point: pose.point,
+          active: now - candidateSince >= 90,
+          lastMatched: now,
+        };
+      } else if (memory.candidateSince > 0 && now - memory.lastMatched <= 220) {
+        // A brief ambiguous frame should not restart two-finger confirmation.
+        memory = { ...memory };
+      } else {
+        memory = { ...memory, candidateSince: 0 };
+      }
+      twoFingerMemoryRef.current.set(hand.id, memory);
+      if (memory.active) twoFingerPoints.set(hand.id, memory.point);
+    }
+    for (const [handId, memory] of twoFingerMemoryRef.current) {
+      if (!observedIds.has(handId) && now - memory.lastMatched > 1000) twoFingerMemoryRef.current.delete(handId);
+    }
+
     if (!drag && !settling) {
       for (const hand of hands) {
         if (hand.visible && hand.gesture === "open") armedHandsRef.current.set(hand.id, true);
@@ -64,11 +162,13 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
     const active = drag && hands.find((hand) => hand.id === drag.handId);
     if (drag) {
       if (active && !active.visible && performance.now() - active.lastSeen < 260) return;
-      const holding = active && active.gesture === "fist";
+      const pointer = active ? twoFingerPoints.get(active.id) : null;
+      const holding = active && (drag.input === "fist" ? active.gesture === "fist" : Boolean(pointer));
       if (holding && active) {
+        const interactionX = drag.input === "two-finger" ? pointer!.x : active.x;
         const raw = drag.direction === 1
-          ? drag.startX - active.x
-          : active.x - drag.startX;
+          ? drag.startX - interactionX
+          : interactionX - drag.startX;
         const amount = Math.max(0, Math.min(FULL_PULL_DISTANCE, raw));
         if (amount >= COMMIT_DISTANCE) {
           const committed = { ...drag, amount, commit: true };
@@ -88,16 +188,30 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
     } else if (!settling) {
       for (const hand of hands) {
         if (!hand.visible) continue;
+        const pointer = twoFingerPoints.get(hand.id);
+        if (pointer) {
+          const edgeX = Math.abs(pointer.x - 0.5) > Math.abs(hand.x - 0.5)
+            ? pointer.x
+            : hand.x;
+          if (edgeX > 1 - EDGE_ZONE_WIDTH) {
+            setDrag({ handId: hand.id, input: "two-finger", direction: 1, startX: pointer.x, amount: 0 });
+            break;
+          }
+          if (edgeX < EDGE_ZONE_WIDTH) {
+            setDrag({ handId: hand.id, input: "two-finger", direction: -1, startX: pointer.x, amount: 0 });
+            break;
+          }
+        }
         const grabbing = hand.gesture === "fist";
         if (grabbing && armedHandsRef.current.get(hand.id)) {
           if (hand.x > 1 - EDGE_ZONE_WIDTH) {
             armedHandsRef.current.set(hand.id, false);
-            setDrag({ handId: hand.id, direction: 1, startX: hand.x, amount: 0 });
+            setDrag({ handId: hand.id, input: "fist", direction: 1, startX: hand.x, amount: 0 });
             break;
           }
           if (hand.x < EDGE_ZONE_WIDTH) {
             armedHandsRef.current.set(hand.id, false);
-            setDrag({ handId: hand.id, direction: -1, startX: hand.x, amount: 0 });
+            setDrag({ handId: hand.id, input: "fist", direction: -1, startX: hand.x, amount: 0 });
             break;
           }
         }
@@ -142,8 +256,8 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
           } : undefined}
         />
       )}
-      <div className={`slide-handle slide-handle--left ${nearLeftEdge ? "is-near" : ""} ${drag?.direction === -1 ? "is-held" : ""}`}><div><i /><span>Close fist + pull previous</span></div></div>
-      <div className={`slide-handle slide-handle--right ${nearRightEdge ? "is-near" : ""} ${drag?.direction === 1 ? "is-held" : ""}`}><div><i /><span>Close fist + pull next</span></div></div>
+      <div className={`slide-handle slide-handle--left ${nearLeftEdge ? "is-near" : ""} ${drag?.direction === -1 ? "is-held" : ""}`}><div><i /><span>Two fingers or fist · swipe previous</span></div></div>
+      <div className={`slide-handle slide-handle--right ${nearRightEdge ? "is-near" : ""} ${drag?.direction === 1 ? "is-held" : ""}`}><div><i /><span>Two fingers or fist · swipe next</span></div></div>
       {drag && <div className="slide-threshold"><span style={{ transform: `scaleX(${commitProgress})` }} /><em>Pull past halfway to commit</em></div>}
       <div className="slide-dots">{SLIDES.map((_, position) => <i key={position} className={position === index ? "active" : ""} />)}</div>
     </section>

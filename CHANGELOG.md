@@ -3,6 +3,28 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.4.0 — Gesture and installation calibration
+
+Committed: 2026-08-27 16:54:14 NZST
+
+- Added a two-finger pointing pose as an alternative Threshold Slides control,
+  using the midpoint of the extended fingertips to catch either wide edge
+  region and swipe a page inward.
+- Added strict gesture entry, tolerant continuation, activation confirmation,
+  fingertip smoothing, and short ambiguous-frame persistence to prevent slide
+  movement from flickering or detaching during natural finger variation.
+- Kept fist-and-pull navigation available, removed the additional two-finger
+  crosshair, and retained the existing single hand marker as the only cursor.
+- Made left and right edge capture symmetrical by accepting whichever tracked
+  point—the palm marker or fingertip midpoint—is nearest the edge.
+- Added operator-configurable minimum and maximum apparent hand-size limits so
+  distant spectators or unusually close hands can be excluded globally.
+- Added a combined accepted-range indicator, independent off states, automatic
+  boundary correction, and hysteresis for hands near the configured cutoffs.
+- Limited interaction data and the camera skeleton overlay to hands accepted by
+  the configured webcam-size range.
+- Validated the release with ESLint and an optimized Next.js production build.
+
 ## 0.3.0 — Cipher Grid
 
 Committed: 2026-08-27 13:54:24 NZST

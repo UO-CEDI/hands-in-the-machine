@@ -115,9 +115,13 @@ function readGesture(
 type TrackMemory = TrackedHand & {
   rawX: number;
   rawY: number;
+  handSize: number;
+  sizeAccepted: boolean;
   pendingGesture: HandGesture | null;
   pendingSince: number;
 };
+
+type OverlayTrack = { id: number; accepted: boolean };
 
 export function HandTrackingProvider({ children }: { children: React.ReactNode }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -133,7 +137,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
   const [status, setStatus] = useState<TrackingStatus>("idle");
   const [message, setMessage] = useState("Camera permission is required");
 
-  const drawOverlay = useCallback((result: HandLandmarkerResult, trackIds: number[]) => {
+  const drawOverlay = useCallback((result: HandLandmarkerResult, overlayTracks: OverlayTrack[]) => {
     const canvas = overlayRef.current;
     const video = videoRef.current;
     if (!canvas || !video) return;
@@ -143,7 +147,9 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
     canvas.height = video.videoHeight || 720;
     context.clearRect(0, 0, canvas.width, canvas.height);
     result.landmarks.forEach((points, index) => {
-      const hue = ((trackIds[index] ?? index) * 67 + 174) % 360;
+      const overlayTrack = overlayTracks[index];
+      if (overlayTrack && !overlayTrack.accepted) return;
+      const hue = ((overlayTrack?.id ?? index) * 67 + 174) % 360;
       context.strokeStyle = `hsla(${hue}, 90%, 72%, .86)`;
       context.fillStyle = "rgba(255,255,255,.9)";
       context.lineWidth = 3;
@@ -167,6 +173,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
     const detections = result.landmarks.map((points, index) => ({
       rawX: 1 - points[9].x,
       rawY: points[9].y,
+      handSize: distance(points[5], points[17]),
       label: result.handedness[index]?.[0]?.categoryName ?? "Unknown",
     }));
     const matches = new Map<number, TrackMemory>();
@@ -195,7 +202,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
     }
 
     const next: TrackMemory[] = result.landmarks.map((points, index) => {
-      const { rawX, rawY } = detections[index];
+      const { rawX, rawY, handSize } = detections[index];
       const match = matches.get(index);
       const id = match?.id ?? nextIdRef.current++;
       const elapsed = Math.max((now - (match?.lastSeen ?? now)) / 1000, 1 / 120);
@@ -206,12 +213,21 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       const velocityX = match ? match.velocityX * 0.62 + instantVx * 0.38 : 0;
       const velocityY = match ? match.velocityY * 0.62 + instantVy * 0.38 : 0;
       const gesture = readGesture(points, configRef.current, match, now);
+      const minimumHandSize = configRef.current.minimumHandSize;
+      const maximumHandSize = configRef.current.maximumHandSize;
+      const passesMinimum = minimumHandSize <= 0
+        || handSize >= minimumHandSize * (match?.sizeAccepted ? 0.82 : 1);
+      const passesMaximum = maximumHandSize <= 0
+        || handSize <= maximumHandSize * (match?.sizeAccepted ? 1.18 : 1);
+      const sizeAccepted = passesMinimum && passesMaximum;
       return {
         id,
         label: result.handedness[index]?.[0]?.categoryName ?? `Hand ${id}`,
         landmarks: points,
         rawX,
         rawY,
+        handSize,
+        sizeAccepted,
         x,
         y,
         velocityX,
@@ -229,7 +245,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       if (!usedTracks.has(old.id) && now - old.lastSeen < 850) next.push({ ...old, visible: false });
     }
     tracksRef.current = next;
-    setHands(next.map((track) => ({
+    setHands(next.filter((track) => track.sizeAccepted).map((track) => ({
       id: track.id,
       label: track.label,
       landmarks: track.landmarks,
@@ -242,7 +258,10 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       visible: track.visible,
       lastSeen: track.lastSeen,
     })));
-    return next.slice(0, result.landmarks.length).map((track) => track.id);
+    return next.slice(0, result.landmarks.length).map((track) => ({
+      id: track.id,
+      accepted: track.sizeAccepted,
+    }));
   }, []);
 
   useEffect(() => {
@@ -266,8 +285,8 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
         lastVideoTimeRef.current = video.currentTime;
         try {
           const result = landmarker.detectForVideo(video, performance.now());
-          const trackIds = updateTracks(result);
-          drawOverlay(result, trackIds);
+          const overlayTracks = updateTracks(result);
+          drawOverlay(result, overlayTracks);
         } catch (error) {
           console.error(error);
         }
