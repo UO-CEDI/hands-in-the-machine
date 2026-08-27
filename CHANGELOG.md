@@ -3,6 +3,27 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.3.0 — Cipher Grid
+
+Committed: 2026-08-27 13:54:24 NZST
+
+- Added **Cipher Grid** as a fourth operator-selectable experience, with a
+  retro cyan number field, scanline styling, and five reusable numbered bins.
+- Embedded draggable number groups within the regular grid so they remain
+  hidden until direct hand movement creates a stronger fisheye enlargement.
+- Added open-palm arming and closed-fist extraction, per-hand ownership, and
+  an endless-number-field reflow as groups are pulled free.
+- Allowed each group to be dragged into any bin and accepted it automatically
+  once it crosses the open mouth, without requiring the hand to open.
+- Added neutral, top-hinged bin lids, downward intake animation, larger bin
+  numbers, and per-bin progress bars that fill as groups are collected.
+- Preserved the persistent shared camera and hand tracker, including
+  multi-participant interaction and simultaneous bin feedback.
+- Documented the experience and updated the operator and display layouts for
+  the fourth experience.
+- Validated the release with ESLint, an optimized Next.js production build,
+  and a browser smoke test with no console errors.
+
 ## 0.2.0 — Interaction refinement
 
 Committed: 2026-08-27 12:27:18 NZST

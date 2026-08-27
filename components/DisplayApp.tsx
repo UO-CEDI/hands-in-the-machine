@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { GestureDwell } from "./GestureDwell";
+import { CipherGrid } from "./experiences/CipherGrid";
 import { MapNavigator } from "./experiences/MapNavigator";
 import { PhysicsWall } from "./experiences/PhysicsWall";
 import { SlideDeck } from "./experiences/SlideDeck";
@@ -22,12 +23,13 @@ function PersistentDisplay() {
 
   const reset = useCallback(() => setState((current) => ({ ...current, resetVersion: current.resetVersion + 1 })), []);
   const active = EXPERIENCES.find((item) => item.id === state.experience) ?? EXPERIENCES[0];
-  return <main className="display-shell">
+  return <main className={`display-shell display-shell--${state.experience}`}>
     <header className="display-header"><div className="display-brand"><i>H/M</i><div><strong>HANDS IN THE MACHINE</strong><small>PUBLIC INTERACTION STUDY</small></div></div><div className="display-mode"><span>{active.label}</span><i /> LIVE EXPERIENCE</div></header>
     <div className="experience-stage">
       {state.experience === "slides" && <SlideDeck hands={hands} resetVersion={state.resetVersion} config={state.config} />}
       {state.experience === "physics" && <PhysicsWall hands={hands} resetVersion={state.resetVersion} config={state.config} />}
       {state.experience === "globe" && <MapNavigator hands={hands} resetVersion={state.resetVersion} config={state.config} />}
+      {state.experience === "cipher" && <CipherGrid hands={hands} resetVersion={state.resetVersion} config={state.config} />}
     </div>
     <GestureDwell hands={hands} onConfirm={reset} />
     <CameraBubble />

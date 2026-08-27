@@ -28,9 +28,9 @@ not support it.
 
 ## Experiences
 
-- **Threshold Slides** — an eight-page circular deck with full-height side regions
-  for close-fist-and-pull navigation
-  navigation with a commit threshold and spring-back cancellation.
+- **Threshold Slides** — an eight-page circular deck with full-height side
+  regions, close-fist-and-pull navigation, a commit threshold, and spring-back
+  cancellation.
 - **Magnetic Wall** — six-hand intent gating, independent ownership, shared
   two-hand transform, launch velocity, damping, bounce, cooldown, and dropout
   tolerance.
@@ -38,6 +38,11 @@ not support it.
   one-fist panning and stable two-fist zoom and rotation. It requires network access for
   map tiles but no API key; a gesture-responsive local preview remains beneath
   the map while tiles load or if they are unavailable.
+- **Cipher Grid** — a multi-participant CRT number field with hand-reactive
+  distortion, five revealable in-grid groups per seeded round, open-palm intent
+  gating, fist-driven extraction, animated row refill, automatic feeding into
+  any reusable participant-chosen bay, stable per-hand ownership colours, and
+  loops.
 
 An open palm held steadily in the upper-left reset target fills a visible dwell
 bar and resets the current experience. This deliberately requires both posture

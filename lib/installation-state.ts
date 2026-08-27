@@ -4,6 +4,7 @@ export const EXPERIENCES = [
   { id: "slides", label: "Threshold Slides", detail: "Close fist, pull, loop" },
   { id: "physics", label: "Magnetic Wall", detail: "Grab, share, launch" },
   { id: "globe", label: "Gesture Map", detail: "Pan, zoom, explore" },
+  { id: "cipher", label: "Cipher Grid", detail: "Scan, close fist, decode" },
 ] as const;
 
 export type ExperienceId = (typeof EXPERIENCES)[number]["id"];
