@@ -21,20 +21,13 @@ import type {
   TrackedHand,
   TrackingStatus,
 } from "@/lib/hand-types";
+import { HAND_CONNECTIONS } from "@/lib/gesture-metrics";
 import {
   DEFAULT_INTERACTION_CONFIG,
   INSTALLATION_STORAGE_KEY,
   parseInstallationState,
   type InteractionConfig,
 } from "@/lib/installation-state";
-
-const CONNECTIONS = [
-  [0, 1], [1, 2], [2, 3], [3, 4],
-  [0, 5], [5, 6], [6, 7], [7, 8],
-  [5, 9], [9, 10], [10, 11], [11, 12],
-  [9, 13], [13, 14], [14, 15], [15, 16],
-  [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
-] as const;
 
 const HandTrackingContext = createContext<HandTrackingValue | null>(null);
 
@@ -68,7 +61,10 @@ function readGesture(
   const bent = fingers.filter(([a, b, c]) => angle(points[a], points[b], points[c]) < bendThreshold).length;
   const requiredBentFingers = config.closedHandStrictness >= 0.55 ? 4 : 3;
   const extended = [8, 12, 16, 20].filter((tip) => distance(points[tip], points[0]) > palm * 1.65).length;
-  const clearFist = bent >= requiredBentFingers;
+  // Joint angles alone can make a raised finger look bent when the hand is
+  // angled toward the camera. A fist must also have no fingertip extending
+  // beyond the palm, which prevents index-up poses from becoming grabs.
+  const clearFist = bent >= requiredBentFingers && extended === 0;
   const clearOpen = extended === 4 && bent <= 1 && thumbIndexSpread > 0.48;
   const current = previous?.gesture ?? "neutral";
   const clearFistRelease = extended >= 3 && bent <= 1 && thumbIndexSpread > 0.34;
@@ -217,7 +213,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       context.strokeStyle = `hsla(${hue}, 90%, 72%, .86)`;
       context.fillStyle = "rgba(255,255,255,.9)";
       context.lineWidth = 3;
-      for (const [a, b] of CONNECTIONS) {
+      for (const [a, b] of HAND_CONNECTIONS) {
         context.beginPath();
         context.moveTo((1 - points[a].x) * canvas.width, points[a].y * canvas.height);
         context.lineTo((1 - points[b].x) * canvas.width, points[b].y * canvas.height);

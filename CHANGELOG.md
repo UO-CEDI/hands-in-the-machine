@@ -3,6 +3,31 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.6.0 — Tutorial and Aperture Lab
+
+Committed: 2026-09-01 18:20:08 NZST
+
+- Added **Tutorial**, a self-guided six-step hand-training experience with a
+  large mirrored camera view, live landmark skeletons, pose illustrations,
+  held-pose confirmation, repetition and release gating, and success feedback.
+- Added guided lessons for presence, open palm, fist, pinch, two-finger swipe,
+  and continuous thumb-to-index aperture control.
+- Added **Aperture Lab**, a two-hand control surface that separates property
+  selection from continuous thumb-to-index shaping of a central simulation.
+- Extracted reusable open-palm, two-finger, aperture, and skeleton geometry
+  helpers for consistent gesture interpretation across experiences.
+- Corrected fist detection so a camera-angled raised fingertip cannot satisfy a
+  closed-hand pose solely through its joint angle.
+- Resolved fist/pinch overlap in the Tutorial by prioritizing a confirmed fist
+  and requiring current fingertip contact, rather than sticky pinch history,
+  for the pinch lesson and live label.
+- Integrated the new experiences with the persistent tracker, operator
+  selection, camera presentation, reset behavior, responsive display styling,
+  tutorial hand assets, and project documentation.
+- Increased Cipher Grid's revealed-cluster grab area and retained the existing
+  palm-normalized interaction behavior elsewhere in the installation.
+- Validated the release with ESLint and an optimized Next.js production build.
+
 ## 0.5.0 — Pinch interaction
 
 Committed: 2026-08-28 00:42:26 NZST

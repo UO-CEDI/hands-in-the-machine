@@ -9,6 +9,10 @@ const COLUMNS = 24;
 const ROWS = 12;
 const CLUSTER_COUNT = 5;
 const CLUSTER_ANCHORS = [[5, 2], [12, 3], [18, 6], [7, 8], [15, 9]] as const;
+const CLUSTER_GRAB_MIN_REVEAL = 0.16;
+const CLUSTER_GRAB_BASE_RADIUS = 62;
+const CLUSTER_GRAB_REVEAL_RADIUS = 52;
+const CLUSTER_GRAB_MAX_RADIUS = 126;
 
 type NumberCell = {
   id: number;
@@ -363,9 +367,12 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
         let nearest: NumberCluster | undefined;
         let nearestDistance = Infinity;
         for (const cluster of field.clusters) {
-          if (assignedClusters.has(cluster.id) || cluster.extracted || cluster.heldBy !== null || cluster.feedingBin !== null || cluster.reveal < 0.19) continue;
+          if (assignedClusters.has(cluster.id) || cluster.extracted || cluster.heldBy !== null || cluster.feedingBin !== null || cluster.reveal < CLUSTER_GRAB_MIN_REVEAL) continue;
           const distanceToCluster = Math.hypot(cluster.x * width - hand.px, cluster.y * height - hand.py);
-          const grabRadius = 42 + cluster.reveal * 46 * cluster.prominence;
+          const grabRadius = Math.min(
+            CLUSTER_GRAB_MAX_RADIUS,
+            CLUSTER_GRAB_BASE_RADIUS + cluster.reveal * CLUSTER_GRAB_REVEAL_RADIUS * cluster.prominence,
+          );
           if (distanceToCluster <= grabRadius && distanceToCluster < nearestDistance) {
             nearest = cluster;
             nearestDistance = distanceToCluster;

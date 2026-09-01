@@ -43,6 +43,13 @@ not support it.
   gating, pinch-or-fist extraction, animated row refill, automatic feeding
   into any reusable participant-chosen bay, stable per-hand ownership colours,
   and loops.
+- **Tutorial** — a self-guided introduction with an enlarged mirrored webcam,
+  complete live landmark skeletons, animated gesture diagrams, and confirmed
+  lessons for presence, open palm, fist, pinch, two-finger swipe, and continuous
+  thumb–index aperture control.
+- **Aperture Lab** — a two-hand control surface where one hand selects a
+  property and the other hand's live thumb–index distance continuously shapes
+  a central visual simulation.
 
 An open palm held steadily in the upper-left reset target fills a visible dwell
 bar and resets the current experience. This deliberately requires both posture

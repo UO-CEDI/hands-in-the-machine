@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { useHandTracking } from "./HandTrackingProvider";
 
-export function CameraBubble() {
+export function CameraBubble({ suppressed = false }: { suppressed?: boolean }) {
   const { videoRef, overlayRef, status, message, hands, start } = useHandTracking();
   const [collapsed, setCollapsed] = useState(false);
   const [aspectRatio, setAspectRatio] = useState(16 / 9);
@@ -17,10 +17,14 @@ export function CameraBubble() {
     <aside
       className={`camera-bubble ${collapsed ? "camera-bubble--collapsed" : ""}`}
       style={{ aspectRatio: collapsed ? 1 : aspectRatio }}
+      aria-hidden={suppressed}
+      inert={suppressed ? true : undefined}
     >
-      <video ref={videoRef} muted playsInline onLoadedMetadata={syncAspectRatio} onResize={syncAspectRatio} />
-      <canvas ref={overlayRef} />
-      <div className="camera-bubble__scrim" />
+      <div className="camera-bubble__viewport">
+        <video ref={videoRef} muted playsInline onLoadedMetadata={syncAspectRatio} onResize={syncAspectRatio} />
+        <canvas ref={overlayRef} />
+        <div className="camera-bubble__scrim" />
+      </div>
       <div className="camera-bubble__meta">
         <span className={`live-dot live-dot--${status}`} />
         <div><strong>{status === "ready" ? `${hands.filter((hand) => hand.visible).length} hands` : "Live input"}</strong><small>{message}</small></div>
