@@ -12,6 +12,7 @@ export const EXPERIENCES = [
 export type ExperienceId = (typeof EXPERIENCES)[number]["id"];
 
 export type InteractionConfig = {
+  pinchMetricVersion: number;
   closedHandStrictness: number;
   openHandStickiness: number;
   closedHandStickiness: number;
@@ -24,12 +25,13 @@ export type InteractionConfig = {
 };
 
 export const DEFAULT_INTERACTION_CONFIG: InteractionConfig = {
+  pinchMetricVersion: 2,
   closedHandStrictness: 0.76,
   openHandStickiness: 0.72,
   closedHandStickiness: 0.76,
-  pinchContactDistance: 0.66,
-  pinchReleaseDistance: 0.82,
-  pinchStickiness: 0.8,
+  pinchContactDistance: 0.34,
+  pinchReleaseDistance: 0.52,
+  pinchStickiness: 0.45,
   magneticContactPadding: 0,
   minimumHandSize: 0,
   maximumHandSize: 0,
@@ -73,6 +75,7 @@ export function parseInstallationState(raw: string | null): InstallationState {
         typeof value.resetVersion === "number" ? value.resetVersion : 0,
       updatedAt: typeof value.updatedAt === "number" ? value.updatedAt : 0,
       config: {
+        pinchMetricVersion: DEFAULT_INTERACTION_CONFIG.pinchMetricVersion,
         closedHandStrictness: finiteUnit(
           value.config?.closedHandStrictness,
           DEFAULT_INTERACTION_CONFIG.closedHandStrictness,
@@ -86,24 +89,26 @@ export function parseInstallationState(raw: string | null): InstallationState {
           DEFAULT_INTERACTION_CONFIG.closedHandStickiness,
         ),
         pinchStickiness: finiteUnit(
-          value.config?.pinchStickiness,
+          value.config?.pinchMetricVersion === DEFAULT_INTERACTION_CONFIG.pinchMetricVersion
+            ? value.config?.pinchStickiness
+            : undefined,
           DEFAULT_INTERACTION_CONFIG.pinchStickiness,
         ),
         pinchContactDistance: finiteRange(
-          legacyConfig?.pinchContactDistance ?? (
-            typeof legacyConfig?.pinchTolerance === "number"
-              ? 0.42 + legacyConfig.pinchTolerance * 0.36
-              : undefined
-          ),
+          value.config?.pinchMetricVersion === DEFAULT_INTERACTION_CONFIG.pinchMetricVersion
+            ? legacyConfig?.pinchContactDistance
+            : undefined,
           DEFAULT_INTERACTION_CONFIG.pinchContactDistance,
-          0.2,
-          1.4,
+          0.12,
+          0.7,
         ),
         pinchReleaseDistance: finiteRange(
-          legacyConfig?.pinchReleaseDistance,
+          value.config?.pinchMetricVersion === DEFAULT_INTERACTION_CONFIG.pinchMetricVersion
+            ? legacyConfig?.pinchReleaseDistance
+            : undefined,
           DEFAULT_INTERACTION_CONFIG.pinchReleaseDistance,
           0.2,
-          1.4,
+          1,
         ),
         magneticContactPadding: finiteUnit(
           value.config?.magneticContactPadding,

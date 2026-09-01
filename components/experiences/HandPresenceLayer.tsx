@@ -8,7 +8,11 @@ export function HandPresenceLayer({ hands, variant, emphasis = false }: { hands:
       {hands.filter((hand) => hand.visible).map((hand) => {
         const hue = (hand.id * 67 + 174) % 360;
         const velocityScale = Math.min(hand.speed * 11, 34);
-        const displayedGesture = hand.pinching ? "pinch" : hand.gesture;
+        const displayedGesture = hand.gesture === "fist"
+          ? "fist"
+          : hand.pinching
+            ? "pinch"
+            : hand.gesture;
         return (
           <div
             className={`world-hand world-hand--${displayedGesture}`}

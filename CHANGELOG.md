@@ -3,6 +3,34 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.7.0 — Interaction guidance and gesture refinement
+
+Committed: 2026-09-01 19:12:26 NZST
+
+- Added a reusable, full-width interaction guide to every experience except
+  the self-guided Tutorial, with large action-first copy, gesture artwork,
+  clearly separated alternatives, and compact single-row responsive styling.
+- Reworded Threshold Slides around the actual left and right thirds and an
+  inward pull or slide, and simplified Magnetic Wall guidance to focus on
+  grabbing, moving, and coordinated two-hand transforms.
+- Streamlined the Tutorial to five lessons by combining hand entry and open
+  palm recognition, removing the impractical lower-hand step, and tightening
+  its pinch-contact requirement.
+- Replaced the fist artwork's baked checkerboard with a true transparent asset
+  and preserved raw PNG rendering where image optimization could alter it.
+- Reworked closed-fist recognition around 3D finger bend, reach, and palm-fold
+  evidence while making thumb position irrelevant and prioritizing fist over
+  the independent pinch label.
+- Tightened palm-normalized pinch contact and release thresholds, shortened
+  sticky release behavior, and versioned the calibration so older permissive
+  values cannot silently return from saved operator state.
+- Expanded Cipher Grid into the former display-header region, raised its camera
+  preview, corrected the cursor-to-canvas coordinate mismatch, and made
+  revealed-cluster grabbing substantially larger, vertically tolerant, and
+  able to recover from an initial missed acquisition.
+- Validated the release with ESLint, an optimized Next.js production build,
+  source formatting checks, and live-browser layout measurements.
+
 ## 0.6.0 — Tutorial and Aperture Lab
 
 Committed: 2026-09-01 18:20:08 NZST

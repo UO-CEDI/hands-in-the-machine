@@ -9,10 +9,10 @@ const COLUMNS = 24;
 const ROWS = 12;
 const CLUSTER_COUNT = 5;
 const CLUSTER_ANCHORS = [[5, 2], [12, 3], [18, 6], [7, 8], [15, 9]] as const;
-const CLUSTER_GRAB_MIN_REVEAL = 0.16;
-const CLUSTER_GRAB_BASE_RADIUS = 62;
-const CLUSTER_GRAB_REVEAL_RADIUS = 52;
-const CLUSTER_GRAB_MAX_RADIUS = 126;
+const CLUSTER_GRAB_MIN_REVEAL = 0.08;
+const CLUSTER_GRAB_BASE_RADIUS = 92;
+const CLUSTER_GRAB_REVEAL_RADIUS = 78;
+const CLUSTER_GRAB_MAX_RADIUS = 178;
 
 type NumberCell = {
   id: number;
@@ -268,10 +268,11 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
       const width = rect.width;
       const height = rect.height;
       const allHands = handsRef.current;
+      const stageRect = canvas.closest(".cipher-experience")?.getBoundingClientRect() ?? rect;
       const localHands = allHands.filter((hand) => hand.visible).map((hand) => ({
         ...hand,
-        px: hand.x * window.innerWidth - rect.left,
-        py: hand.y * window.innerHeight - rect.top,
+        px: stageRect.left + hand.x * stageRect.width - rect.left,
+        py: stageRect.top + hand.y * stageRect.height - rect.top,
       }));
 
       if (completeAtRef.current && now >= completeAtRef.current) {
@@ -360,15 +361,21 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
           if (held) sendHome(held);
           continue;
         }
-        if (!grabbing || grabHandsRef.current.has(hand.id)) continue;
+        if (!grabbing) {
+          grabHandsRef.current.delete(hand.id);
+          continue;
+        }
         grabHandsRef.current.add(hand.id);
         if (!armedHandsRef.current.has(hand.id) || held || completeAtRef.current) continue;
-        armedHandsRef.current.delete(hand.id);
         let nearest: NumberCluster | undefined;
         let nearestDistance = Infinity;
         for (const cluster of field.clusters) {
           if (assignedClusters.has(cluster.id) || cluster.extracted || cluster.heldBy !== null || cluster.feedingBin !== null || cluster.reveal < CLUSTER_GRAB_MIN_REVEAL) continue;
-          const distanceToCluster = Math.hypot(cluster.x * width - hand.px, cluster.y * height - hand.py);
+          const dx = cluster.x * width - hand.px;
+          const dy = cluster.y * height - hand.py;
+          // The revealed group is two rows tall, so vertical reach is made
+          // deliberately generous rather than using a small circular target.
+          const distanceToCluster = Math.hypot(dx, dy * 0.72);
           const grabRadius = Math.min(
             CLUSTER_GRAB_MAX_RADIUS,
             CLUSTER_GRAB_BASE_RADIUS + cluster.reveal * CLUSTER_GRAB_REVEAL_RADIUS * cluster.prominence,
@@ -379,6 +386,7 @@ export function CipherGrid({ hands, resetVersion }: ExperienceProps) {
           }
         }
         if (nearest) {
+          armedHandsRef.current.delete(hand.id);
           extractCluster(nearest, now);
           nearest.heldBy = hand.id;
           nearest.offsetX = nearest.x - hand.px / width;

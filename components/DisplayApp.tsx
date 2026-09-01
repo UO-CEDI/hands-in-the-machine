@@ -9,6 +9,7 @@ import { PhysicsWall } from "./experiences/PhysicsWall";
 import { SlideDeck } from "./experiences/SlideDeck";
 import { HandSchool } from "./experiences/HandSchool";
 import { ApertureLab } from "./experiences/ApertureLab";
+import { InteractionGuide } from "./experiences/InteractionGuide";
 import { CameraBubble } from "./tracking/CameraBubble";
 import { HandTrackingProvider, useHandTracking } from "./tracking/HandTrackingProvider";
 import { DEFAULT_INSTALLATION_STATE, EXPERIENCES, INSTALLATION_STORAGE_KEY, parseInstallationState, type InstallationState } from "@/lib/installation-state";
@@ -35,6 +36,7 @@ function PersistentDisplay() {
       {state.experience === "training" && <HandSchool hands={hands} resetVersion={state.resetVersion} config={state.config} />}
       {state.experience === "aperture" && <ApertureLab hands={hands} resetVersion={state.resetVersion} config={state.config} />}
     </div>
+    <InteractionGuide experience={state.experience} />
     {state.experience !== "training" && state.experience !== "aperture" && <GestureDwell hands={hands} onConfirm={reset} />}
     <CameraBubble suppressed={state.experience === "training"} />
   </main>;

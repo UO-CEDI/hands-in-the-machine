@@ -162,5 +162,5 @@ export function PhysicsWall({ hands, resetVersion, config }: ExperienceProps) {
     frame = requestAnimationFrame(draw); return () => cancelAnimationFrame(frame);
   }, []);
 
-  return <section className="physics-experience"><canvas ref={canvasRef} /><div className="experience-instructions"><span>01 · OPEN</span><span>02 · PINCH OR CLOSE TO CLAIM</span><span>03 · FLICK TO LAUNCH</span></div><div className="physics-title"><p>MULTI-USER FIELD</p><h2>Magnetic<br />Wall</h2></div></section>;
+  return <section className="physics-experience"><canvas ref={canvasRef} /><div className="physics-title"><p>MULTI-USER FIELD</p><h2>Magnetic<br />Wall</h2></div></section>;
 }

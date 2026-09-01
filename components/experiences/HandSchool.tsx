@@ -8,13 +8,12 @@ import type { TrackedHand } from "@/lib/hand-types";
 import { useHandTracking } from "../tracking/HandTrackingProvider";
 import type { ExperienceProps } from "./types";
 
-type LessonId = "presence" | "open" | "fist" | "pinch" | "two-finger" | "aperture";
-type PoseId = "open" | "fist" | "pinch" | "two-finger" | "aperture-wide" | "aperture-half" | "aperture-close" | "lower";
+type LessonId = "presence" | "fist" | "pinch" | "two-finger" | "aperture";
+type PoseId = "open" | "fist" | "pinch" | "two-finger" | "aperture-wide" | "aperture-half" | "aperture-close";
 type AperturePhase = "middle" | "wide" | "close";
 
 const LESSONS: { id: LessonId; label: string; instruction: string; repetitions: number }[] = [
-  { id: "presence", label: "ENTER", instruction: "Hold up one hand.", repetitions: 1 },
-  { id: "open", label: "OPEN", instruction: "Open your hand.", repetitions: 1 },
+  { id: "presence", label: "ENTER", instruction: "Hold up an open hand.", repetitions: 1 },
   { id: "fist", label: "GRAB", instruction: "Make a fist.", repetitions: 2 },
   { id: "pinch", label: "PINCH", instruction: "Touch thumb to index.", repetitions: 3 },
   { id: "two-finger", label: "SWIPE", instruction: "Raise two fingers.", repetitions: 2 },
@@ -24,26 +23,24 @@ const LESSONS: { id: LessonId; label: string; instruction: string; repetitions: 
 const PRAISE = ["GREAT WORK", "NICE", "EXACTLY", "YOU GOT IT", "WELL DONE", "PERFECT"] as const;
 const GESTURE_IMAGES: Record<PoseId, string> = {
   open: "/tutorial-hands/open.png",
-  fist: "/tutorial-hands/fist.png",
+  fist: "/tutorial-hands/fist-transparent.png",
   pinch: "/tutorial-hands/pinch-open.png",
   "two-finger": "/tutorial-hands/two-finger.png",
   "aperture-wide": "/tutorial-hands/aperture-wide.png",
   "aperture-half": "/tutorial-hands/aperture-half.png",
   "aperture-close": "/tutorial-hands/aperture-close.png",
-  lower: "/tutorial-hands/open.png",
 };
 const ACTION_HOLD_MS = 1400;
 const RESET_HOLD_MS = 900;
 const FEEDBACK_MS = 1700;
-const TUTORIAL_PINCH_CONTACT_DISTANCE = 0.66;
+const TUTORIAL_PINCH_CONTACT_DISTANCE = 0.38;
 
 const isTutorialPinch = (hand: TrackedHand) =>
   hand.pinching && hand.pinchDistance <= TUTORIAL_PINCH_CONTACT_DISTANCE;
 
 function lessonHand(lesson: LessonId, hands: TrackedHand[]) {
   const visible = hands.filter((hand) => hand.visible);
-  if (lesson === "presence") return visible[0];
-  if (lesson === "open") return visible.find((hand) => measureOpenPalmPose(hand)?.clear && !isTutorialPinch(hand));
+  if (lesson === "presence") return visible.find((hand) => measureOpenPalmPose(hand)?.clear && !isTutorialPinch(hand));
   // Pinch is tracked independently, so a closed fist can legitimately report
   // both states when its thumb and index landmarks are close together. Lesson
   // intent resolves that overlap: fist wins here, while the pinch lesson only
@@ -169,11 +166,7 @@ export function HandSchool({ hands, resetVersion }: ExperienceProps) {
 
     if (awaitingRelease) {
       const visibleHands = hands.filter((candidate) => candidate.visible);
-      const releaseSatisfied = activeLesson.id === "presence"
-        ? visibleHands.length === 0
-        : activeLesson.id === "open"
-        ? visibleHands.some((candidate) => candidate.gesture === "fist" && !isTutorialPinch(candidate))
-        : visibleHands.some((candidate) => measureOpenPalmPose(candidate)?.clear && !isTutorialPinch(candidate));
+      const releaseSatisfied = visibleHands.some((candidate) => measureOpenPalmPose(candidate)?.clear && !isTutorialPinch(candidate));
       if (!releaseSatisfied) {
         releaseSinceRef.current = 0;
         setProgress(0);
@@ -218,8 +211,8 @@ export function HandSchool({ hands, resetVersion }: ExperienceProps) {
         swipeStartRef.current = null;
         setSwipeReady(false);
         const finishedLesson = next >= activeLesson.repetitions;
-        const endsOpen = activeLesson.id === "open" || activeLesson.id === "aperture";
-        const needsReset = activeLesson.id === "presence" || !(endsOpen && finishedLesson);
+        const endsOpen = activeLesson.id === "aperture";
+        const needsReset = activeLesson.id !== "presence" && !(endsOpen && finishedLesson);
         if (needsReset) {
           setRepetitions(next);
           advanceAfterReleaseRef.current = finishedLesson;
@@ -313,7 +306,6 @@ export function HandSchool({ hands, resetVersion }: ExperienceProps) {
   const apertureDistance = liveHands[0]?.pinchDistance ?? 0;
   const apertureValue = normalizeApertureDistance(apertureDistance);
   const releaseInstructions: Partial<Record<LessonId, string>> = {
-    presence: "Lower your hand.",
     fist: "Open your hand completely.",
     pinch: "Open your hand completely.",
     "two-finger": "Open your hand completely.",
@@ -340,13 +332,13 @@ export function HandSchool({ hands, resetVersion }: ExperienceProps) {
   const currentPose: PoseId = complete
     ? "open"
     : awaitingRelease
-      ? lesson.id === "presence" ? "lower" : "open"
-      : lesson.id === "presence" || lesson.id === "open"
+      ? "open"
+      : lesson.id === "presence"
         ? "open"
         : lesson.id === "aperture"
           ? aperturePhase === "middle" ? "aperture-half" : aperturePhase === "wide" ? "aperture-wide" : "aperture-close"
           : lesson.id;
-  const poseMotion = lesson?.id === "two-finger" && swipeReady ? " is-swipe" : currentPose === "lower" ? " is-lower" : "";
+  const poseMotion = lesson?.id === "two-finger" && swipeReady ? " is-swipe" : "";
   const apertureStage = ({ middle: 0, wide: 1, close: 2 } as const)[aperturePhase];
   const repetitionCount = lesson?.id === "aperture" ? 3 : lesson?.repetitions ?? 0;
   const repetitionProgress = lesson?.id === "aperture" ? apertureStage : repetitions;
@@ -372,7 +364,7 @@ export function HandSchool({ hands, resetVersion }: ExperienceProps) {
             <span className="training-lesson__verb">{lesson.label}</span>
             <div key={`${lesson.id}-${attemptPrompt}-${currentInstruction}`} className="training-current-action">{attemptPrompt && <small>{attemptPrompt}</small>}<h2>{currentInstruction}</h2></div>
             <div className="training-support">
-              <div className={`training-pose${poseMotion}`}><Image src={GESTURE_IMAGES[currentPose]} width={1254} height={1254} alt="" priority />{currentPose === "lower" && <i aria-hidden="true">↓</i>}</div>
+              <div className={`training-pose${poseMotion}`}><Image src={GESTURE_IMAGES[currentPose]} width={1254} height={1254} alt="" priority unoptimized={currentPose === "fist"} /></div>
               <div className="training-feedback-slot" aria-live="polite">
                 {successPulse && <div className="training-feedback"><b>✓</b><strong>{praise}</strong></div>}
               </div>

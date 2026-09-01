@@ -34,6 +34,9 @@ const HandTrackingContext = createContext<HandTrackingValue | null>(null);
 const distance = (a: NormalizedLandmark, b: NormalizedLandmark) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
+const spatialDistance = (a: NormalizedLandmark, b: NormalizedLandmark) =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
 function angle(a: NormalizedLandmark, b: NormalizedLandmark, c: NormalizedLandmark) {
   const ab = [a.x - b.x, a.y - b.y, a.z - b.z];
   const cb = [c.x - b.x, c.y - b.y, c.z - b.z];
@@ -46,6 +49,7 @@ type GestureMemory = {
   gesture: HandGesture;
   pendingGesture: HandGesture | null;
   pendingSince: number;
+  clearFist?: boolean;
 };
 
 function readGesture(
@@ -54,29 +58,52 @@ function readGesture(
   previous: GestureMemory | undefined,
   now: number,
 ): GestureMemory {
-  const palm = Math.max(distance(points[5], points[17]), 0.05);
+  const palm = Math.max(
+    spatialDistance(points[5], points[17]),
+    spatialDistance(points[0], points[9]),
+    0.05,
+  );
   const thumbIndexSpread = distance(points[4], points[8]) / palm;
   const fingers = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]] as const;
-  const bendThreshold = 2.5 - config.closedHandStrictness * 0.72;
-  const bent = fingers.filter(([a, b, c]) => angle(points[a], points[b], points[c]) < bendThreshold).length;
-  const requiredBentFingers = config.closedHandStrictness >= 0.55 ? 4 : 3;
-  const extended = [8, 12, 16, 20].filter((tip) => distance(points[tip], points[0]) > palm * 1.65).length;
-  // Joint angles alone can make a raised finger look bent when the hand is
-  // angled toward the camera. A fist must also have no fingertip extending
-  // beyond the palm, which prevents index-up poses from becoming grabs.
+  const bendThreshold = 2.5 - config.closedHandStrictness * 0.45;
+  const curlReachThreshold = 0.88 + (1 - config.closedHandStrictness) * 0.28;
+  const fingerShapes = fingers.map(([base, middle, tip]) => {
+    const bend = angle(points[base], points[middle], points[tip]);
+    const reach = spatialDistance(points[base], points[tip]) / palm;
+    const tipToWrist = spatialDistance(points[tip], points[0]);
+    const jointToWrist = spatialDistance(points[middle], points[0]);
+    const foldsBackTowardPalm = tipToWrist < jointToWrist * 1.08;
+    return {
+      curled: bend < bendThreshold
+        || foldsBackTowardPalm
+        || (bend < 2.62 && reach < curlReachThreshold),
+      extended: bend > 2.5 && reach > 1.04 && !foldsBackTowardPalm,
+    };
+  });
+  const bent = fingerShapes.filter(({ curled }) => curled).length;
+  const requiredBentFingers = config.closedHandStrictness >= 0.9 ? 4 : 3;
+  const extended = fingerShapes.filter(({ extended: isExtended }) => isExtended).length;
+  // Combine bend and fingertip reach in 3D. This recognizes a naturally
+  // tucked fist without asking the thumb to point away, while a raised index
+  // still fails the fist test even when perspective shortens it on camera.
   const clearFist = bent >= requiredBentFingers && extended === 0;
   const clearOpen = extended === 4 && bent <= 1 && thumbIndexSpread > 0.48;
   const current = previous?.gesture ?? "neutral";
-  const clearFistRelease = extended >= 3 && bent <= 1 && thumbIndexSpread > 0.34;
+  const clearFistRelease = extended >= 1 || bent <= 2;
+  const memory = (
+    gesture: HandGesture,
+    pendingGesture: HandGesture | null = null,
+    pendingSince = 0,
+  ): GestureMemory => ({ gesture, pendingGesture, pendingSince, clearFist });
 
   // Exit bands are intentionally wider than entry bands. Once a state is
   // established, ambiguous intermediate frames keep that state instead of
   // flickering between open/closed/neutral.
   if (current === "fist" && !clearFistRelease) {
-    return { gesture: "fist", pendingGesture: null, pendingSince: 0 };
+    return memory("fist");
   }
   if (current === "open" && !clearFist) {
-    return { gesture: "open", pendingGesture: null, pendingSince: 0 };
+    return memory("open");
   }
 
   const target: HandGesture = clearFist
@@ -85,15 +112,18 @@ function readGesture(
         ? "open"
         : "neutral";
   if (target === "neutral") {
-    return previous
-      ? { gesture: current, pendingGesture: null, pendingSince: 0 }
-      : { gesture: "neutral", pendingGesture: null, pendingSince: 0 };
+    if (!previous || current === "neutral") return memory("neutral");
+    const pendingSince = previous.pendingGesture === "neutral" ? previous.pendingSince : now;
+    const releaseDwell = 40 + config.closedHandStickiness * 70;
+    return now - pendingSince >= releaseDwell
+      ? memory("neutral")
+      : memory(current, "neutral", pendingSince);
   }
   if (!previous || current === "neutral") {
-    return { gesture: target, pendingGesture: null, pendingSince: 0 };
+    return memory(target);
   }
   if (target === current) {
-    return { gesture: current, pendingGesture: null, pendingSince: 0 };
+    return memory(current);
   }
 
   const pendingSince = previous.pendingGesture === target
@@ -104,11 +134,11 @@ function readGesture(
     : config.closedHandStickiness;
   const dwell = current === "fist"
     ? 40 + sourceStickiness * 105
-    : 60 + sourceStickiness * 170;
+    : 45 + sourceStickiness * 95;
   if (now - pendingSince >= dwell) {
-    return { gesture: target, pendingGesture: null, pendingSince: 0 };
+    return memory(target);
   }
-  return { gesture: current, pendingGesture: target, pendingSince };
+  return memory(current, target, pendingSince);
 }
 
 type PinchMemory = {
@@ -123,6 +153,8 @@ function readPinch(
   config: InteractionConfig,
   previous: PinchMemory | undefined,
   now: number,
+  gesture: HandGesture,
+  clearFist: boolean,
 ): PinchMemory {
   // Use whichever palm axis is most visible. This avoids making a camera-facing
   // or rotated hand look artificially small through foreshortening.
@@ -139,9 +171,17 @@ function readPinch(
   const current = previous?.pinching ?? false;
   const contactThreshold = config.pinchContactDistance;
   const clearContact = pinchMetric <= contactThreshold;
-  const plausibleContact = pinchMetric <= contactThreshold + 0.18;
+  const plausibleContact = pinchMetric <= contactThreshold + 0.1;
   const clearSeparation = rawPinchMetric >= config.pinchReleaseDistance
-    && pinchMetric >= config.pinchReleaseDistance - 0.1;
+    || pinchMetric >= config.pinchReleaseDistance;
+
+  // A closed fist often places the MediaPipe thumb and index landmarks near
+  // each other even though the fingertips are not intentionally touching.
+  // Fist is the stronger whole-hand classification and must not be overridden
+  // by the independent pinch channel.
+  if (clearFist || gesture === "fist") {
+    return { pinching: false, pinchMetric, pendingPinch: null, pendingPinchSince: 0 };
+  }
 
   // The dead band is intentional: inconclusive frames retain the last known
   // pinch state. Release requires positive evidence that the fingertips have
@@ -162,7 +202,7 @@ function readPinch(
     : now;
   const dwell = target
     ? 130
-    : 45 + config.pinchStickiness * 85;
+    : 35 + config.pinchStickiness * 65;
   if (now - pendingSince >= dwell) {
     return { pinching: target, pinchMetric, pendingPinch: null, pendingPinchSince: 0 };
   }
@@ -273,7 +313,14 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
       const velocityX = match ? match.velocityX * 0.62 + instantVx * 0.38 : 0;
       const velocityY = match ? match.velocityY * 0.62 + instantVy * 0.38 : 0;
       const gesture = readGesture(points, configRef.current, match, now);
-      const pinch = readPinch(points, configRef.current, match, now);
+      const pinch = readPinch(
+        points,
+        configRef.current,
+        match,
+        now,
+        gesture.gesture,
+        gesture.clearFist === true,
+      );
       const minimumHandSize = configRef.current.minimumHandSize;
       const maximumHandSize = configRef.current.maximumHandSize;
       const passesMinimum = minimumHandSize <= 0
