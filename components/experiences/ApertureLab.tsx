@@ -14,33 +14,6 @@ const PARAMETERS = [
 
 const INITIAL_VALUES = PARAMETERS.map((parameter) => parameter.initial);
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
-const SPHERE_POINTS = Array.from({ length: 1600 }, (_, index) => {
-  const y = 1 - (index / 1599) * 2;
-  const radius = Math.sqrt(1 - y * y);
-  const angle = Math.PI * (3 - Math.sqrt(5)) * index;
-  return { x: Math.cos(angle) * radius, y, z: Math.sin(angle) * radius };
-});
-
-const fade = (value: number) => value * value * (3 - 2 * value);
-const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
-const hash = (x: number, y: number, z: number) => {
-  const value = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
-  return value - Math.floor(value);
-};
-const noise3 = (x: number, y: number, z: number) => {
-  const xi = Math.floor(x); const yi = Math.floor(y); const zi = Math.floor(z);
-  const tx = fade(x - xi); const ty = fade(y - yi); const tz = fade(z - zi);
-  const x00 = mix(hash(xi, yi, zi), hash(xi + 1, yi, zi), tx);
-  const x10 = mix(hash(xi, yi + 1, zi), hash(xi + 1, yi + 1, zi), tx);
-  const x01 = mix(hash(xi, yi, zi + 1), hash(xi + 1, yi, zi + 1), tx);
-  const x11 = mix(hash(xi, yi + 1, zi + 1), hash(xi + 1, yi + 1, zi + 1), tx);
-  return mix(mix(x00, x10, ty), mix(x01, x11, ty), tz);
-};
-const fieldNoise = (x: number, y: number, z: number) => (
-  noise3(x, y, z) * 0.58
-  + noise3(x * 2.03 + 11, y * 2.03, z * 2.03) * 0.28
-  + noise3(x * 4.07, y * 4.07 + 17, z * 4.07) * 0.14
-);
 
 export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
   const [selected, setSelected] = useState(0);
@@ -48,6 +21,7 @@ export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
   const [hovered, setHovered] = useState(-1);
   const [selectionProgress, setSelectionProgress] = useState(0);
   const selectionRef = useRef({ index: -1, since: 0 });
+  const experienceRef = useRef<HTMLElement>(null);
   const visualizationRef = useRef<HTMLCanvasElement>(null);
   const handCanvasRef = useRef<HTMLCanvasElement>(null);
   const propertyListRef = useRef<HTMLDivElement>(null);
@@ -62,93 +36,154 @@ export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
   useEffect(() => {
     const canvas = visualizationRef.current;
     if (!canvas) return;
+    const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+    if (!gl) return;
+
+    const vertexSource = `
+      attribute vec2 aPosition;
+      void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
+    `;
+    const fragmentSource = `
+      precision highp float;
+      uniform vec2 uResolution;
+      uniform float uTime;
+      uniform float uColour;
+      uniform float uDensity;
+      uniform float uMotion;
+      uniform float uOrbit;
+
+      float hash(vec2 point) {
+        return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 point) {
+        vec2 cell = floor(point);
+        vec2 local = fract(point);
+        local = local * local * (3.0 - 2.0 * local);
+        return mix(
+          mix(hash(cell), hash(cell + vec2(1.0, 0.0)), local.x),
+          mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), local.x),
+          local.y
+        );
+      }
+
+      float fbm(vec2 point) {
+        float value = 0.0;
+        float amplitude = 0.52;
+        mat2 rotation = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int octave = 0; octave < 6; octave++) {
+          value += amplitude * noise(point);
+          point = rotation * point * 2.03 + vec2(8.3, 2.7);
+          amplitude *= 0.5;
+        }
+        return value;
+      }
+
+      vec3 palette(float value) {
+        vec3 base = vec3(0.48, 0.5, 0.54);
+        vec3 amplitude = vec3(0.46, 0.42, 0.5);
+        vec3 frequency = vec3(1.0, 1.0, 1.0);
+        vec3 phase = vec3(uColour + 0.02, uColour + 0.24, uColour + 0.52);
+        return base + amplitude * cos(6.28318 * (frequency * value + phase));
+      }
+
+      void main() {
+        vec2 pixel = gl_FragCoord.xy;
+        vec2 point = (pixel * 2.0 - uResolution) / min(uResolution.x, uResolution.y);
+        float radius = length(point);
+        float angle = atan(point.y, point.x);
+        float time = uTime * (0.12 + uMotion * 1.4);
+
+        angle += uOrbit * (1.05 / (0.24 + radius) + 0.5) + sin(time * 0.22) * uOrbit * 0.35;
+        vec2 curled = vec2(cos(angle), sin(angle)) * radius;
+        vec2 drift = vec2(time * 0.17, -time * 0.11);
+        float first = fbm(curled * (1.25 + uDensity * 1.2) + drift);
+        float second = fbm(curled * (2.1 + uDensity * 1.7) - drift * 0.72 + vec2(first * 2.1, first * -1.5));
+        vec2 warped = curled + vec2(first - 0.5, second - 0.5) * (0.65 + uOrbit * 1.15);
+        float fluid = fbm(warped * (2.0 + uDensity * 2.1) + vec2(second, first) * 1.7 + drift * 0.34);
+        float ridge = pow(1.0 - abs(fluid * 2.0 - 1.0), 2.4 - uDensity * 1.25);
+        float filament = pow(max(0.0, sin((fluid + second * 0.62) * 17.0 + time * 0.7)), 5.0);
+        float body = smoothstep(0.24 - uDensity * 0.12, 0.92, ridge + filament * 0.58);
+        float pulse = 0.86 + sin(time * 0.55 + radius * 5.0) * (0.04 + uMotion * 0.1);
+
+        vec3 colour = palette(fluid + second * 0.32 + radius * 0.12);
+        vec3 highlight = palette(fluid + 0.22) * (filament * (0.7 + uDensity * 0.8));
+        float glow = exp(-radius * (0.72 + (1.0 - uDensity) * 0.42));
+        vec3 background = vec3(0.012, 0.018, 0.032) + palette(first) * 0.035;
+        vec3 finalColour = background + colour * body * pulse * (0.52 + uDensity * 0.8) + highlight;
+        finalColour += colour * glow * (0.07 + uDensity * 0.12);
+        finalColour *= 0.82 + smoothstep(1.7, 0.12, radius) * 0.34;
+        gl_FragColor = vec4(finalColour, 1.0);
+      }
+    `;
+
+    const compile = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
+    const vertex = compile(gl.VERTEX_SHADER, vertexSource);
+    const fragment = compile(gl.FRAGMENT_SHADER, fragmentSource);
+    if (!vertex || !fragment) return;
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const position = gl.getAttribLocation(program, "aPosition");
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    const uniforms = {
+      resolution: gl.getUniformLocation(program, "uResolution"),
+      time: gl.getUniformLocation(program, "uTime"),
+      colour: gl.getUniformLocation(program, "uColour"),
+      density: gl.getUniformLocation(program, "uDensity"),
+      motion: gl.getUniformLocation(program, "uMotion"),
+      orbit: gl.getUniformLocation(program, "uOrbit"),
+    };
+
     let frame = 0;
     let previous = performance.now();
     let phase = 0;
     const draw = (now: number) => {
       const bounds = canvas.getBoundingClientRect();
-      const scale = Math.min(window.devicePixelRatio || 1, 1.35);
+      const scale = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = Math.round(bounds.width * scale);
       const height = Math.round(bounds.height * scale);
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.setTransform(scale, 0, 0, scale, 0, 0);
-      context.clearRect(0, 0, bounds.width, bounds.height);
       const [colour, density, motion, orbit] = valuesRef.current;
-      phase += Math.min(now - previous, 40) * (0.00005 + motion * 0.00235);
+      phase += Math.min(now - previous, 40) * 0.001;
       previous = now;
-      const cx = bounds.width / 2;
-      const cy = bounds.height / 2 - 6;
-      const radius = Math.min(bounds.width, bounds.height) * 0.255;
-      const baseHue = 28 + colour * 304;
-      const rotationY = phase * (0.24 + orbit * 0.22);
-      const rotationX = 0.2 + Math.sin(phase * 0.31) * (0.08 + orbit * 0.16);
-      const cosY = Math.cos(rotationY); const sinY = Math.sin(rotationY);
-      const cosX = Math.cos(rotationX); const sinX = Math.sin(rotationX);
-      const pointCount = Math.round(420 + density * 1180);
-
-      const halo = context.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius * 1.25);
-      halo.addColorStop(0, `hsl(${baseHue} 78% 58% / ${0.2 + density * 0.2})`);
-      halo.addColorStop(0.58, `hsl(${baseHue + 34} 72% 65% / .1)`);
-      halo.addColorStop(1, "rgba(255,255,255,0)");
-      context.fillStyle = halo;
-      context.beginPath();
-      context.arc(cx, cy, radius * 1.28, 0, Math.PI * 2);
-      context.fill();
-
-      const projected = Array.from({ length: pointCount }, (_, sampleIndex) => {
-        const point = SPHERE_POINTS[Math.floor(sampleIndex * SPHERE_POINTS.length / pointCount)];
-        const longitude = Math.atan2(point.z, point.x);
-        const latitude = Math.asin(point.y);
-        const flow = Math.sin(
-          longitude * (2 + Math.round(orbit * 5))
-          + latitude * (2 + orbit * 9)
-          + phase * (0.7 + orbit * 1.8),
-        );
-        const turbulenceBase = fieldNoise(
-          point.x * 1.7 + phase * 0.34 + flow * orbit * 0.32,
-          point.y * 1.7 - phase * 0.19,
-          point.z * 1.7 + phase * 0.27 - flow * orbit * 0.32,
-        );
-        const turbulence = clamp(turbulenceBase * (1 - orbit * 0.22) + (flow * 0.5 + 0.5) * orbit * 0.22);
-        const displacement = 0.9 + (turbulence - 0.5) * (0.2 + density * 0.42) + flow * orbit * 0.07;
-        const x1 = point.x * displacement * cosY - point.z * displacement * sinY;
-        const z1 = point.x * displacement * sinY + point.z * displacement * cosY;
-        const y2 = point.y * displacement * cosX - z1 * sinX;
-        const z2 = point.y * displacement * sinX + z1 * cosX;
-        const perspective = 2.7 / (3.45 - z2);
-        return { x: cx + x1 * radius * perspective, y: cy + y2 * radius * perspective, z: z2, turbulence, flow };
-      }).sort((a, b) => a.z - b.z);
-
-      const drawPoint = (point: (typeof projected)[number], rear = false) => {
-        const depth = clamp((point.z + 1.25) / 2.5);
-        const pointHue = baseHue + (point.turbulence - 0.5) * 86 + point.flow * orbit * 34;
-        const alpha = rear
-          ? 0.025 + depth * 0.1
-          : 0.18 + depth * (0.42 + density * 0.38);
-        context.fillStyle = `hsl(${pointHue} ${54 + density * 34}% ${34 + depth * 38}% / ${alpha})`;
-        context.beginPath();
-        context.arc(point.x, point.y, 0.65 + density * 0.9 + depth * 1.15, 0, Math.PI * 2);
-        context.fill();
-      };
-
-      for (const point of projected) if (point.z < 0) drawPoint(point, true);
-
-      const body = context.createRadialGradient(cx - radius * 0.18, cy - radius * 0.2, 0, cx, cy, radius);
-      body.addColorStop(0, `hsl(${baseHue} 66% 72% / ${0.12 + density * 0.12})`);
-      body.addColorStop(0.72, `hsl(${baseHue + 28} 62% 50% / ${0.08 + density * 0.1})`);
-      body.addColorStop(1, "rgba(255,255,255,0)");
-      context.fillStyle = body;
-      context.beginPath();
-      context.arc(cx, cy, radius * 0.96, 0, Math.PI * 2);
-      context.fill();
-
-      for (const point of projected) if (point.z >= 0) drawPoint(point);
+      gl.viewport(0, 0, width, height);
+      gl.uniform2f(uniforms.resolution, width, height);
+      gl.uniform1f(uniforms.time, phase);
+      gl.uniform1f(uniforms.colour, colour);
+      gl.uniform1f(uniforms.density, density);
+      gl.uniform1f(uniforms.motion, motion);
+      gl.uniform1f(uniforms.orbit, orbit);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vertex);
+      gl.deleteShader(fragment);
+    };
   }, []);
 
   useEffect(() => {
@@ -192,7 +227,10 @@ export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
 
   useEffect(() => {
     const rows = propertyListRef.current?.children;
-    const cursorY = selector ? selector.y * window.innerHeight : -1;
+    const experienceBounds = experienceRef.current?.getBoundingClientRect();
+    const cursorY = selector && experienceBounds
+      ? experienceBounds.top + selector.y * experienceBounds.height
+      : -1;
     const target = rows ? Array.from(rows).findIndex((row) => {
       const bounds = row.getBoundingClientRect();
       return cursorY >= bounds.top && cursorY <= bounds.bottom;
@@ -240,7 +278,7 @@ export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
   } as React.CSSProperties;
 
   return (
-    <section className="aperture-experience" style={fieldStyle}>
+    <section ref={experienceRef} className="aperture-experience" style={fieldStyle}>
       <div className="aperture-noise" />
       <aside className="aperture-properties">
         <p>SELECTOR HAND</p><h2>Choose a<br />property.</h2><span>Hold one hand over a row.</span>
@@ -255,9 +293,9 @@ export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
         </div>
       </aside>
 
-      <div className="aperture-field" aria-label="Interactive coloured coherent-noise sphere">
+      <div className="aperture-field" aria-label="Interactive luminous fluid field">
         <canvas ref={visualizationRef} className="aperture-field__canvas" />
-        <div className="aperture-field__readout"><span>COHERENT NOISE FIELD · LIVE MODEL</span><strong>{PARAMETERS[selected].label}</strong><em>{Math.round(activeValue * 100)}%</em></div>
+        <div className="aperture-field__readout"><span>LUMINOUS FLUID FIELD · LIVE MODEL</span><strong>{PARAMETERS[selected].label}</strong><em>{Math.round(activeValue * 100)}%</em></div>
       </div>
 
       <aside className={`aperture-controller ${controller ? "is-live" : ""}`}>

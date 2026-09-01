@@ -74,18 +74,17 @@ function readGesture(
     const jointToWrist = spatialDistance(points[middle], points[0]);
     const foldsBackTowardPalm = tipToWrist < jointToWrist * 1.08;
     return {
-      curled: bend < bendThreshold
-        || foldsBackTowardPalm
-        || (bend < 2.62 && reach < curlReachThreshold),
+      curled: foldsBackTowardPalm
+        || (bend < bendThreshold && reach < curlReachThreshold),
       extended: bend > 2.5 && reach > 1.04 && !foldsBackTowardPalm,
     };
   });
   const bent = fingerShapes.filter(({ curled }) => curled).length;
-  const requiredBentFingers = config.closedHandStrictness >= 0.9 ? 4 : 3;
+  const requiredBentFingers = config.closedHandStrictness >= 0.45 ? 4 : 3;
   const extended = fingerShapes.filter(({ extended: isExtended }) => isExtended).length;
-  // Combine bend and fingertip reach in 3D. This recognizes a naturally
-  // tucked fist without asking the thumb to point away, while a raised index
-  // still fails the fist test even when perspective shortens it on camera.
+  // A fist requires every finger to fold back toward the palm or show both a
+  // strong bend and short fingertip reach. Bend alone describes a partially
+  // closed hand and must not establish a fist.
   const clearFist = bent >= requiredBentFingers && extended === 0;
   const clearOpen = extended === 4 && bent <= 1 && thumbIndexSpread > 0.48;
   const current = previous?.gesture ?? "neutral";

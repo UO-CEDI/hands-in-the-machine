@@ -7,7 +7,7 @@ import type { ExperienceProps } from "./types";
 import { HandPresenceLayer } from "./HandPresenceLayer";
 
 const SLIDES = [
-  { number: "01", eyebrow: "THE BODY IS THE INTERFACE", title: "Reach into the machine.", copy: "No controller. No instructions. Just the familiar intelligence of your hands.", color: "#ff6a45" },
+  { number: "01", eyebrow: "THE BODY IS THE INTERFACE", title: "Reach into the machine.", copy: "No controller. Just the familiar intelligence of your hands.", color: "#ff6a45" },
   { number: "02", eyebrow: "A SMALL MOVEMENT", title: "A closed fist becomes intention.", copy: "A camera turns distance, velocity and posture into a new physical language.", color: "#a48bff" },
   { number: "03", eyebrow: "SHARED SPACE", title: "One screen. Many authors.", copy: "Objects remember who holds them—and know when they are being shared.", color: "#55d9bd" },
   { number: "04", eyebrow: "HANDS IN THE MACHINE", title: "The future was already here.", copy: "It only needed a cheap webcam, a browser, and someone willing to wave hello.", color: "#ffc95c" },
@@ -23,7 +23,6 @@ const EDGE_ZONE_WIDTH = 0.35;
 
 type Motion = {
   handId: number;
-  input: "fist" | "two-finger";
   direction: 1 | -1;
   startX: number;
   amount: number;
@@ -58,12 +57,10 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
   const [index, setIndex] = useState(0);
   const [drag, setDrag] = useState<Motion | null>(null);
   const [settling, setSettling] = useState<SettlingMotion | null>(null);
-  const armedHandsRef = useRef(new Map<number, boolean>());
   const twoFingerMemoryRef = useRef(new Map<number, TwoFingerMemory>());
 
   useEffect(() => {
     setIndex(0); setDrag(null); setSettling(null);
-    armedHandsRef.current.clear();
     twoFingerMemoryRef.current.clear();
   }, [resetVersion]);
 
@@ -117,32 +114,25 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
       if (!observedIds.has(handId) && now - memory.lastMatched > 1000) twoFingerMemoryRef.current.delete(handId);
     }
 
-    if (!drag && !settling) {
-      for (const hand of hands) {
-        if (hand.visible && hand.gesture === "open") armedHandsRef.current.set(hand.id, true);
-      }
-    }
     const active = drag && hands.find((hand) => hand.id === drag.handId);
     if (drag) {
       if (active && !active.visible && performance.now() - active.lastSeen < 260) return;
       const pointer = active ? twoFingerPoints.get(active.id) : null;
-      const holding = active && (drag.input === "fist" ? active.gesture === "fist" : Boolean(pointer));
+      const holding = active && Boolean(pointer);
       if (holding && active) {
-        const interactionX = drag.input === "two-finger" ? pointer!.x : active.x;
+        const interactionX = pointer!.x;
         const raw = drag.direction === 1
           ? drag.startX - interactionX
           : interactionX - drag.startX;
         const amount = Math.max(0, Math.min(FULL_PULL_DISTANCE, raw));
         if (amount >= COMMIT_DISTANCE) {
           const committed = { ...drag, amount, commit: true };
-          armedHandsRef.current.clear();
           setSettling(committed);
           setDrag(null);
         } else if (Math.abs(amount - drag.amount) > 0.001) {
           setDrag({ ...drag, amount });
         }
       } else {
-        armedHandsRef.current.clear();
         if (drag.amount > 0.002) {
           setSettling({ ...drag, commit: false });
         }
@@ -157,24 +147,11 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
             ? pointer.x
             : hand.x;
           if (edgeX > 1 - EDGE_ZONE_WIDTH) {
-            setDrag({ handId: hand.id, input: "two-finger", direction: 1, startX: pointer.x, amount: 0 });
+            setDrag({ handId: hand.id, direction: 1, startX: pointer.x, amount: 0 });
             break;
           }
           if (edgeX < EDGE_ZONE_WIDTH) {
-            setDrag({ handId: hand.id, input: "two-finger", direction: -1, startX: pointer.x, amount: 0 });
-            break;
-          }
-        }
-        const grabbing = hand.gesture === "fist";
-        if (grabbing && armedHandsRef.current.get(hand.id)) {
-          if (hand.x > 1 - EDGE_ZONE_WIDTH) {
-            armedHandsRef.current.set(hand.id, false);
-            setDrag({ handId: hand.id, input: "fist", direction: 1, startX: hand.x, amount: 0 });
-            break;
-          }
-          if (hand.x < EDGE_ZONE_WIDTH) {
-            armedHandsRef.current.set(hand.id, false);
-            setDrag({ handId: hand.id, input: "fist", direction: -1, startX: hand.x, amount: 0 });
+            setDrag({ handId: hand.id, direction: -1, startX: pointer.x, amount: 0 });
             break;
           }
         }
@@ -219,8 +196,8 @@ export function SlideDeck({ hands, resetVersion }: ExperienceProps) {
           } : undefined}
         />
       )}
-      <div className={`slide-handle slide-handle--left ${nearLeftEdge ? "is-near" : ""} ${drag?.direction === -1 ? "is-held" : ""}`}><div><i /><span>Two fingers or fist · swipe previous</span></div></div>
-      <div className={`slide-handle slide-handle--right ${nearRightEdge ? "is-near" : ""} ${drag?.direction === 1 ? "is-held" : ""}`}><div><i /><span>Two fingers or fist · swipe next</span></div></div>
+      <div className={`slide-handle slide-handle--left ${nearLeftEdge ? "is-near" : ""} ${drag?.direction === -1 ? "is-held" : ""}`}><div><i /><span>Two fingers · pull toward centre</span></div></div>
+      <div className={`slide-handle slide-handle--right ${nearRightEdge ? "is-near" : ""} ${drag?.direction === 1 ? "is-held" : ""}`}><div><i /><span>Two fingers · pull toward centre</span></div></div>
       {drag && <div className="slide-threshold"><span style={{ transform: `scaleX(${commitProgress})` }} /><em>Pull past halfway to commit</em></div>}
       <div className="slide-dots">{SLIDES.map((_, position) => <i key={position} className={position === index ? "active" : ""} />)}</div>
     </section>

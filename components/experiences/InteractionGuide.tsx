@@ -13,7 +13,7 @@ type Guide = { title: string; steps: GuideStep[] };
 
 const GUIDES: Partial<Record<ExperienceId, Guide>> = {
   slides: { title: "CHANGE THE SLIDE", steps: [
-    { cue: "TWO FINGERS OR A FIST", action: "Hold in the left or right third", detail: "Use either hand in one of the screen's outer thirds.", images: ["/tutorial-hands/two-finger.png", "/tutorial-hands/fist-transparent.png"], imageMode: "alternatives" },
+    { cue: "TWO FINGERS", action: "Hold in the left or right third", detail: "Use either hand in one of the screen's outer thirds.", images: ["/tutorial-hands/two-finger.png"] },
     { cue: "THEN MOVE INWARD", action: "Pull or slide toward the centre", detail: "Move from the outer third past halfway to change the slide.", images: ["/tutorial-hands/two-finger.png"] },
   ] },
   physics: { title: "MOVE THE OBJECTS", steps: [
@@ -33,6 +33,10 @@ const GUIDES: Partial<Record<ExperienceId, Guide>> = {
   aperture: { title: "SHAPE THE FIELD", steps: [
     { cue: "FIRST HAND · OPEN", action: "Choose a property", detail: "Hold over a row until that property is selected.", images: ["/tutorial-hands/open.png"] },
     { cue: "SECOND HAND · THUMB + INDEX", action: "Shape the selected value", detail: "Move thumb and index together or apart to change it.", images: ["/tutorial-hands/pinch-open.png"] },
+  ] },
+  deflector: { title: "REPEL THE DEMANDS", steps: [
+    { cue: "OBJECTS ENTER FROM EVERY EDGE", action: "Move into an incoming object's path", detail: "Watch the flat screen plane and meet the object before it reaches the centre.", images: ["/tutorial-hands/open.png"] },
+    { cue: "OPEN · CLOSED · ANY SHAPE", action: "Swipe through it to bat it away", detail: "No gesture is required — the direction of your hand sends the work flying.", images: ["/tutorial-hands/open.png", "/tutorial-hands/fist-transparent.png"], imageMode: "alternatives" },
   ] },
 };
 

@@ -3,6 +3,36 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.8.0 — Demand Deflector and luminous fluid field
+
+Committed: 2026-09-01 22:45:46 NZST
+
+- Added **Demand Deflector**, a gesture-free experience in which fixed-size
+  workplace demands enter from all four screen edges and any tracked hand can
+  intercept and bat them away across a forgiving two-dimensional field.
+- Added hand-velocity-driven ricochets, stationary-contact fallback, impact
+  rings, missed-demand and deflection counters, balanced demand categories,
+  and clear no-gesture interaction guidance.
+- Added randomized pools of Teams messages, emails, text messages, and benignly
+  absurd university CRSM tickets, with large card-filling typography and copy
+  curated around communication overload rather than genuine urgent work.
+- Integrated the seventh experience with the operator, persistent display,
+  reset behavior, responsive four-column operator layout, and live camera
+  tracking without a gesture-triggered display reset.
+- Replaced Aperture Lab's compact particle sphere with a full-panel WebGL
+  luminous-fluid field whose palette, coverage, speed, and vortex strength are
+  driven by the existing Colour, Density, Motion, and Orbit controls.
+- Corrected Aperture Lab selector hit-testing to use the rendered experience
+  bounds, keeping the invisible row target aligned with the visible hand cursor.
+- Made Threshold Slides consistently two-finger-only in its interaction logic,
+  edge prompts, and instruction artwork, and removed the inaccurate claim that
+  the installation has no instructions.
+- Tightened fist entry so the recommended setting requires all four fingers to
+  show genuine closure evidence, and renamed operator controls to distinguish
+  fist closure requirements from release stability.
+- Validated the release with ESLint, TypeScript, an optimized Next.js production
+  build, source formatting checks, and live-browser visual verification.
+
 ## 0.7.0 — Interaction guidance and gesture refinement
 
 Committed: 2026-09-01 19:12:26 NZST
