@@ -3,6 +3,30 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.9.0 — Collective Pong and adaptive hand contrast
+
+Committed: 2026-09-01 23:58:34 NZST
+
+- Added **Collective Pong**, a gesture-free group game that divides the tracked
+  space into left and right teams with upper and lower voting regions.
+- Made each visible hand one vote and mapped each team's up/down vote ratio to
+  a proportional paddle target, including smooth recentering for an even vote
+  and centre return when no hands are present.
+- Added responsive paddle motion, deliberately slower ball travel, rally
+  acceleration, scoring, trails, collision feedback, and independently
+  randomized left-or-right serves at game start and after every point.
+- Bounded the full two-by-two game board beneath the installation header,
+  clarified its central quadrant cross, moved the score into the playable
+  region, and kept instructions and a compact camera preview below the board.
+- Integrated Collective Pong with operator selection, persistent display state,
+  reset behavior, any-hand interaction guidance, and the existing six-hand
+  MediaPipe tracking capacity.
+- Improved Aperture Lab's controller visibility without adding landmarks or
+  extra drawing passes by using a stronger white skeleton with adaptive
+  difference blending and a thicker thumb-to-index value line.
+- Validated the release with ESLint, TypeScript, source formatting checks, an
+  optimized Next.js production build, and live-display verification.
+
 ## 0.8.0 — Demand Deflector and luminous fluid field
 
 Committed: 2026-09-01 22:45:46 NZST

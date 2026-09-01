@@ -15,7 +15,7 @@ export function CameraBubble({ suppressed = false }: { suppressed?: boolean }) {
   }, [videoRef]);
   return (
     <aside
-      className={`camera-bubble ${collapsed ? "camera-bubble--collapsed" : ""}`}
+      className={`camera-bubble camera-bubble--${status} ${collapsed ? "camera-bubble--collapsed" : ""}`}
       style={{ aspectRatio: collapsed ? 1 : aspectRatio }}
       aria-hidden={suppressed}
       inert={suppressed ? true : undefined}

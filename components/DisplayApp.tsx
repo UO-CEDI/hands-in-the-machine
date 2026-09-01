@@ -11,6 +11,7 @@ import { HandSchool } from "./experiences/HandSchool";
 import { ApertureLab } from "./experiences/ApertureLab";
 import { InteractionGuide } from "./experiences/InteractionGuide";
 import { DemandDeflector } from "./experiences/DemandDeflector";
+import { CollectivePong } from "./experiences/CollectivePong";
 import { CameraBubble } from "./tracking/CameraBubble";
 import { HandTrackingProvider, useHandTracking } from "./tracking/HandTrackingProvider";
 import { DEFAULT_INSTALLATION_STATE, EXPERIENCES, INSTALLATION_STORAGE_KEY, parseInstallationState, type InstallationState } from "@/lib/installation-state";
@@ -37,9 +38,10 @@ function PersistentDisplay() {
       {state.experience === "training" && <HandSchool hands={hands} resetVersion={state.resetVersion} config={state.config} />}
       {state.experience === "aperture" && <ApertureLab hands={hands} resetVersion={state.resetVersion} config={state.config} />}
       {state.experience === "deflector" && <DemandDeflector hands={hands} resetVersion={state.resetVersion} config={state.config} />}
+      {state.experience === "pong" && <CollectivePong hands={hands} resetVersion={state.resetVersion} config={state.config} />}
     </div>
     <InteractionGuide experience={state.experience} />
-    {state.experience !== "training" && state.experience !== "aperture" && state.experience !== "deflector" && <GestureDwell hands={hands} onConfirm={reset} />}
+    {state.experience !== "training" && state.experience !== "aperture" && state.experience !== "deflector" && state.experience !== "pong" && <GestureDwell hands={hands} onConfirm={reset} />}
     <CameraBubble suppressed={state.experience === "training"} />
   </main>;
 }

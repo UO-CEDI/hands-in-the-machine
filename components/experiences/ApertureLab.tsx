@@ -201,16 +201,16 @@ export function ApertureLab({ hands, resetVersion }: ExperienceProps) {
     if (!controller) return;
     context.lineCap = "round";
     context.lineJoin = "round";
-    context.lineWidth = 2.4;
-    context.strokeStyle = "rgba(215,85,56,.78)";
+    context.lineWidth = 3;
+    context.strokeStyle = "rgba(255,255,255,.96)";
     for (const [a, b] of HAND_CONNECTIONS) {
       context.beginPath();
       context.moveTo((1 - controller.landmarks[a].x) * bounds.width, controller.landmarks[a].y * bounds.height);
       context.lineTo((1 - controller.landmarks[b].x) * bounds.width, controller.landmarks[b].y * bounds.height);
       context.stroke();
     }
-    context.lineWidth = 5;
-    context.strokeStyle = "rgba(25,26,24,.9)";
+    context.lineWidth = 6;
+    context.strokeStyle = "#fff";
     context.beginPath();
     context.moveTo((1 - controller.landmarks[4].x) * bounds.width, controller.landmarks[4].y * bounds.height);
     context.lineTo((1 - controller.landmarks[8].x) * bounds.width, controller.landmarks[8].y * bounds.height);

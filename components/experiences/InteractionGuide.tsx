@@ -38,6 +38,9 @@ const GUIDES: Partial<Record<ExperienceId, Guide>> = {
     { cue: "OBJECTS ENTER FROM EVERY EDGE", action: "Move into an incoming object's path", detail: "Watch the flat screen plane and meet the object before it reaches the centre.", images: ["/tutorial-hands/open.png"] },
     { cue: "OPEN · CLOSED · ANY SHAPE", action: "Swipe through it to bat it away", detail: "No gesture is required — the direction of your hand sends the work flying.", images: ["/tutorial-hands/open.png", "/tutorial-hands/fist-transparent.png"], imageMode: "alternatives" },
   ] },
+  pong: { title: "MOVE YOUR PADDLE", steps: [
+    { cue: "ANY HAND · LEFT OR RIGHT TEAM", action: "Top moves up · bottom moves down", detail: "The vote ratio sets the paddle position. An even vote means centre.", images: ["/tutorial-hands/open.png", "/tutorial-hands/fist-transparent.png"], imageMode: "alternatives" },
+  ] },
 };
 
 export function InteractionGuide({ experience }: { experience: ExperienceId }) {
