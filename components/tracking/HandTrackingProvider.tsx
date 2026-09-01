@@ -422,7 +422,7 @@ export function HandTrackingProvider({ children }: { children: React.ReactNode }
           modelAssetPath: "/mediapipe/models/hand_landmarker.task",
         },
         runningMode: "VIDEO",
-        numHands: 6,
+        numHands: 8,
         minHandDetectionConfidence: 0.52,
         minHandPresenceConfidence: 0.48,
         minTrackingConfidence: 0.48,

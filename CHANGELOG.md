@@ -3,6 +3,16 @@
 Entries are listed in reverse chronological order. Timestamps record when each
 state was committed.
 
+## 0.9.1 — Eight-hand group tracking
+
+Committed: 2026-09-02 07:24:39 NZST
+
+- Increased the shared MediaPipe hand-landmarker capacity from six to eight
+  simultaneous hands, allowing Collective Pong to count up to eight independent
+  votes while preserving the existing proportional paddle calculation.
+- Validated the change with ESLint, TypeScript, source formatting checks, and
+  an optimized Next.js production build before restarting the live display.
+
 ## 0.9.0 — Collective Pong and adaptive hand contrast
 
 Committed: 2026-09-01 23:58:34 NZST
