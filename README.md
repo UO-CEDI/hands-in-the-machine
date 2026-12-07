@@ -1,7 +1,7 @@
 # Hands in the Machine
 
 A persistent, browser-based public installation built with Next.js, React,
-TypeScript, MediaPipe Tasks Vision, and Three.js.
+TypeScript, MediaPipe Tasks Vision, and MapLibre GL JS.
 
 ## Run
 
@@ -22,7 +22,7 @@ the camera tracker.
 
 Camera access requires `localhost` or HTTPS. The MediaPipe WASM runtime and
 float16 hand model are stored under `public/mediapipe`, so the installation does
-not need a CDN or network connection at runtime. The tracker attempts the GPU
+not need a network connection for hand tracking. The tracker attempts the GPU
 delegate first and falls back to CPU when the Firefox/graphics combination does
 not support it.
 
@@ -68,3 +68,7 @@ need not overlap and the other fingers may remain open or closed. The values
 use the same synchronized installation state as experience selection. At the
 recommended zero-pixel Wall tolerance, the tracked hand centre must be inside a
 card's visible rotated and scaled boundary before it can be claimed.
+
+## Licence
+
+Original project code is available under the [MIT Licence](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components and map data.
