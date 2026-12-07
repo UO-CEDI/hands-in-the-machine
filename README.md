@@ -1,7 +1,14 @@
-# Hands in the Machine
+**Hands in the Machine: Embodied Interfaces**
 
-A persistent, browser-based public installation built with Next.js, React,
-TypeScript, MediaPipe Tasks Vision, and MapLibre GL JS.
+*Browser-based hand tracking studies, 2026*
+
+**Hands in the Machine: Embodied Interfaces** explores how increasingly accessible forms of machine vision might change the way people interact with digital systems in educational environments. Rather than treating the computer as something operated individually through a mouse, keyboard or touchscreen, the work asks what happens when gesture itself becomes part of the interface. Hands can point, select, move, respond and act within a shared digital space, opening possibilities for interaction that are more physical, social and collaborative.
+
+The installation presents a series of small interaction studies rather than a single finished application. Some are deliberately playful, while others suggest more direct educational uses. Together they operate as experiments in human-computer interaction, exploring how multiple participants might engage with shared digital material without each person needing their own controller or device. The broader proposition is intentionally practical: if these interactions can be created using equipment already present in many teaching spaces, they become available as a design material rather than a specialist technology.
+
+The system uses **Google MediaPipe** for real-time hand tracking through an ordinary webcam, running within a web browser. A separate browser-based control interface communicates with the main interactive experience using local browser technologies, allowing individual studies to be selected and configured while keeping the participant-facing display uncluttered. The experience was developed through an iterative agentic coding process with **Codex**, where interaction concepts were progressively built, tested and revised through dialogue with the coding agent.
+
+The relative simplicity of the technical stack is important to the work. Computer vision systems that once required specialised cameras, sensors and substantial technical infrastructure can increasingly be realised using commodity hardware and open software. **Hands in the Machine** considers what this shift might enable within higher education, particularly in shared teaching environments where interaction can become less individualised and more collective. The work does not propose a definitive interface. Instead, it offers a set of possibilities for how bodies, gestures and computational systems might begin to meet differently within the classroom.
 
 ## Run
 
