@@ -2,6 +2,8 @@
 
 *Browser-based hand tracking studies, 2026*
 
+**Artist:** Ryan Walker
+
 **Hands in the Machine: Embodied Interfaces** explores how increasingly accessible forms of machine vision might change the way people interact with digital systems in educational environments. Rather than treating the computer as something operated individually through a mouse, keyboard or touchscreen, the work asks what happens when gesture itself becomes part of the interface. Hands can point, select, move, respond and act within a shared digital space, opening possibilities for interaction that are more physical, social and collaborative.
 
 The installation presents a series of small interaction studies rather than a single finished application. Some are deliberately playful, while others suggest more direct educational uses. Together they operate as experiments in human-computer interaction, exploring how multiple participants might engage with shared digital material without each person needing their own controller or device. The broader proposition is intentionally practical: if these interactions can be created using equipment already present in many teaching spaces, they become available as a design material rather than a specialist technology.
